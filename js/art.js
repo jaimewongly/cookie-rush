@@ -4,7 +4,7 @@
 const Art = (() => {
   let uid = 0;
   const nid = (p) => `${p}${++uid}`;
-  const OUT = '#6b3f2a';
+  const OUT = '#9a4a32';
   const TAU = Math.PI * 2;
   const f = (n) => Math.round(n * 100) / 100;
 
@@ -36,385 +36,333 @@ const Art = (() => {
   }
 
   // ---------------------------------------------------------------- shapes
-  // Each cookie shape gives its outline as points, optionally pulled in by `inset`.
-  const polarShape = (rf, n = 240) => ({
-    pts(inset = 0, count = n) {
-      const out = [];
-      for (let i = 0; i < count; i++) {
-        const t = (i / count) * TAU;
-        const r = rf(t) - inset;
-        out.push([Math.sin(t) * r, -Math.cos(t) * r]);
+  // Flat, old-school look: every cookie is one smooth silhouette.
+  // A shape is a signed-distance function; outlines (and inset outlines for icing)
+  // are found by casting rays out from a centre point.
+  // marching squares: trace every outline where sdf == iso
+  const SEG = [[], [[3, 0]], [[0, 1]], [[3, 1]], [[1, 2]], [[3, 0], [1, 2]], [[0, 2]], [[3, 2]], [[2, 3]], [[0, 2]], [[0, 1], [2, 3]], [[1, 2]], [[1, 3]], [[0, 1]], [[3, 0]], []];
+  function contours(sdf, iso, step = 0.7, lo = -64, hi = 64) {
+    const n = Math.ceil((hi - lo) / step) + 1;
+    const v = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) v[j * n + i] = sdf(lo + i * step, lo + j * step) - iso;
+    const P = new Map(), adj = new Map();
+    const edgePt = (i, j, e) => {
+      // edges: 0 top (i,j)-(i+1,j), 1 right (i+1,j)-(i+1,j+1), 2 bottom (i,j+1)-(i+1,j+1), 3 left (i,j)-(i,j+1)
+      const [i0, j0, i1, j1, key] = e === 0 ? [i, j, i + 1, j, `h${i},${j}`] : e === 1 ? [i + 1, j, i + 1, j + 1, `v${i + 1},${j}`] : e === 2 ? [i, j + 1, i + 1, j + 1, `h${i},${j + 1}`] : [i, j, i, j + 1, `v${i},${j}`];
+      if (!P.has(key)) {
+        const a = v[j0 * n + i0], b = v[j1 * n + i1], t = a / (a - b);
+        P.set(key, [lo + (i0 + (i1 - i0) * t) * step, lo + (j0 + (j1 - j0) * t) * step]);
       }
-      return out;
-    },
-  });
-
-  const SHAPES = {
-    // wavy-edged round: 14 soft scallops
-    scallop: polarShape((t) => 44 * (0.9 + 0.1 * Math.pow(Math.abs(Math.cos(t * 7)), 0.55))),
-    round: polarShape(() => 42),
-    star: polarShape((t) => 47 * (0.6 + 0.4 * Math.pow((Math.cos(t * 5) + 1) / 2, 1.6))),
-    flower: polarShape((t) => 45 * (0.76 + 0.24 * Math.pow(Math.abs(Math.cos(t * 3)), 0.7))),
-    heart: {
-      pts(inset = 0, count = 220) {
-        const k = (46 - inset * 1.25) / 17;
-        const out = [];
-        for (let i = 0; i < count; i++) {
-          const t = (i / count) * TAU;
-          const x = 16 * Math.pow(Math.sin(t), 3);
-          const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-          out.push([x * k, y * k + 3 - inset * 0.15]);
-        }
-        return out;
-      },
-    },
-    biscuit: {
-      pts(inset = 0, count = 220) {
-        // rounded rectangle with a tiny crimped edge
-        const w = 46 - inset, h = 34 - inset, r = 12 - inset * 0.4;
-        const out = [];
-        const per = 2 * (w + h) * 2;
-        for (let i = 0; i < count; i++) {
-          const s = (i / count) * per;
-          out.push(rrPoint(s, w, h, Math.max(r, 3)));
-        }
-        if (inset < 1) {
-          // crimp: push points out a little in a fine wave
-          return out.map((p, i) => {
-            const a = Math.atan2(p[1], p[0]);
-            const bump = 1.4 * Math.abs(Math.sin((i / count) * Math.PI * 34));
-            return [p[0] + Math.cos(a) * bump, p[1] + Math.sin(a) * bump];
-          });
-        }
-        return out;
-      },
-    },
-  };
-  function rrPoint(s, w, h, r) {
-    // walk around a rounded rectangle centred at 0,0, half sizes w,h
-    const sw = 2 * (w - r), sh = 2 * (h - r), arc = (Math.PI / 2) * r;
-    const segs = [sw, arc, sh, arc, sw, arc, sh, arc];
-    const total = segs.reduce((a, b) => a + b, 0);
-    s = ((s % total) + total) % total;
-    let i = 0;
-    while (s > segs[i]) { s -= segs[i]; i++; }
-    const c = [[w - r, -(h - r)], [w - r, h - r], [-(w - r), h - r], [-(w - r), -(h - r)]];
-    switch (i) {
-      case 0: return [-(w - r) + s, -h];
-      case 1: { const a = -Math.PI / 2 + s / r; return [c[0][0] + Math.cos(a) * r, c[0][1] + Math.sin(a) * r]; }
-      case 2: return [w, -(h - r) + s];
-      case 3: { const a = s / r; return [c[1][0] + Math.cos(a) * r, c[1][1] + Math.sin(a) * r]; }
-      case 4: return [w - r - s, h];
-      case 5: { const a = Math.PI / 2 + s / r; return [c[2][0] + Math.cos(a) * r, c[2][1] + Math.sin(a) * r]; }
-      case 6: return [-w, h - r - s];
-      default: { const a = Math.PI + s / r; return [c[3][0] + Math.cos(a) * r, c[3][1] + Math.sin(a) * r]; }
+      return key;
+    };
+    const link = (k1, k2) => { (adj.get(k1) || adj.set(k1, []).get(k1)).push(k2); (adj.get(k2) || adj.set(k2, []).get(k2)).push(k1); };
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const c = (v[j * n + i] < 0 ? 1 : 0) | (v[j * n + i + 1] < 0 ? 2 : 0) | (v[(j + 1) * n + i + 1] < 0 ? 4 : 0) | (v[(j + 1) * n + i] < 0 ? 8 : 0);
+      for (const [e1, e2] of SEG[c]) link(edgePt(i, j, e1), edgePt(i, j, e2));
     }
-  }
-
-  // teddy: a union of circles, outlined by drawing fat outline circles underneath
-  const TEDDY = [
-    [-17, -37, 9.5], [17, -37, 9.5], // ears
-    [0, -20, 22], // head
-    [-25, 6, 9], [25, 6, 9], // arms
-    [-14, 34, 10.5], [14, 34, 10.5], // feet
-    [0, 15, 21], // body
-  ];
-
-  // ---------------------------------------------------------------- palette
-  const DOUGH = {
-    vanilla: { hi: '#fde6b0', mid: '#f2bf72', lo: '#d6924a', speck: '#b9773a' },
-    cocoa: { hi: '#b98563', mid: '#8f5c3c', lo: '#6c412a', speck: '#4f2d1c' },
-    raw: { hi: '#fff3dc', mid: '#f6dfb5', lo: '#e8c690', speck: '#d7b27a' },
-    burnt: { hi: '#8a6048', mid: '#5c3b2a', lo: '#3b241a', speck: '#26160f' },
-  };
-  const ICING = {
-    pink: ['#ffd3e4', '#ff9cc4', '#e46f9d'],
-    cherry: ['#ffb7bf', '#f2667c', '#c7455c'],
-    white: ['#ffffff', '#fff6ee', '#e9d6c8'],
-    lemon: ['#fff6c4', '#ffdf72', '#e3b543'],
-    mint: ['#dcf8ea', '#98e0c0', '#62b896'],
-    lavender: ['#ece2ff', '#c4aef3', '#957cd2'],
-    sky: ['#dff1ff', '#9fd2f6', '#6aa8d8'],
-    cocoa: ['#a5704f', '#7a4a30', '#5a3420'],
-  };
-  const SPRINKLES = ['#ff7eb0', '#ffd15c', '#7fd6b4', '#8fc4ff', '#c7a6ff', '#ffffff', '#ff9a6b'];
-
-  // ---------------------------------------------------------------- pieces
-  function doughGrad(id, d, user) {
-    const u = user ? 'gradientUnits="userSpaceOnUse" cx="-12" cy="-16" r="66"' : 'cx="0.4" cy="0.36" r="0.7"';
-    return `<radialGradient id="${id}" ${u}><stop offset="0" stop-color="${d.hi}"/><stop offset="0.55" stop-color="${d.mid}"/><stop offset="1" stop-color="${d.lo}"/></radialGradient>`;
-  }
-  function icingGrad(id, c) {
-    return `<linearGradient id="${id}" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="0.45" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>`;
-  }
-  function speckles(pts, d, seed, n = 14) {
-    const r = rng(seed);
-    let s = '';
-    let tries = 0;
-    while (n > 0 && tries++ < 400) {
-      const x = (r() - 0.5) * 90, y = (r() - 0.5) * 90;
-      if (!inPoly(x, y, pts)) continue;
-      const big = r() < 0.3;
-      s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${big ? 1.6 : 1}" ry="${big ? 1.2 : 0.8}" fill="${d.speck}" opacity="0.45" transform="rotate(${Math.round(r() * 180)} ${f(x)} ${f(y)})"/>`;
-      n--;
+    const seen = new Set(), loops = [];
+    for (const start of adj.keys()) {
+      if (seen.has(start)) continue;
+      const loop = [];
+      let prev = null, cur = start;
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        loop.push(P.get(cur));
+        const nb = adj.get(cur).filter((k) => k !== prev && !seen.has(k));
+        prev = cur;
+        cur = nb[0];
+      }
+      if (loop.length > 8) loops.push(loop);
     }
-    return s;
+    return loops;
   }
-  function sprinkleField(pts, seed, n, colors = SPRINKLES) {
-    const r = rng(seed);
-    let s = '';
-    let tries = 0;
-    while (n > 0 && tries++ < 1500) {
-      const x = (r() - 0.5) * 92, y = (r() - 0.5) * 92;
-      if (!inPoly(x, y, pts)) continue;
-      const c = colors[Math.floor(r() * colors.length)];
-      const a = Math.round(r() * 180);
-      s += `<g transform="translate(${f(x)} ${f(y)}) rotate(${a})"><rect x="-3.2" y="-1.15" width="6.4" height="2.3" rx="1.15" fill="${c}" stroke="rgba(107,63,42,.35)" stroke-width=".5"/><rect x="-2.3" y="-0.85" width="3" height=".7" rx=".35" fill="#fff" opacity=".6"/></g>`;
-      n--;
+  const area = (pts) => pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+  function resample(pts, count) {
+    // even spacing by arc length, starting from the point straight above the middle
+    let cx = 0, cy = 0;
+    pts.forEach((p) => { cx += p[0]; cy += p[1]; });
+    cx /= pts.length; cy /= pts.length;
+    let k0 = 0, best = 1e9;
+    pts.forEach((p, i) => { const sc = Math.abs(p[0] - cx) * 3 + p[1]; if (sc < best) { best = sc; k0 = i; } });
+    let ring = pts.slice(k0).concat(pts.slice(0, k0));
+    if (area(ring) < 0) ring = [ring[0]].concat(ring.slice(1).reverse());
+    const L = [0];
+    for (let i = 1; i <= ring.length; i++) L.push(L[i - 1] + Math.hypot(ring[i % ring.length][0] - ring[i - 1][0], ring[i % ring.length][1] - ring[i - 1][1]));
+    const total = L[L.length - 1], out = [];
+    let j = 0;
+    for (let k = 0; k < count; k++) {
+      const d = (k / count) * total;
+      while (L[j + 1] < d) j++;
+      const a = ring[j], b = ring[(j + 1) % ring.length], t = (d - L[j]) / ((L[j + 1] - L[j]) || 1);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
     }
-    return s;
+    return out;
   }
-  function pearl(x, y, r = 2.6, c = '#fffaf4', edge = '#dccbbd') {
-    return `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${c}" stroke="${edge}" stroke-width=".7"/><circle cx="${f(x - r * 0.3)}" cy="${f(y - r * 0.35)}" r="${f(r * 0.38)}" fill="#fff"/>`;
-  }
-  // a line of piped icing: a soft shadow, the bead itself, and a shine on top
-  function piped(d, color = '#fffaf4', w = 3.2, shade = '#e7d3c4') {
-    return `<path d="${d}" fill="none" stroke="rgba(107,63,42,.22)" stroke-width="${w + 1.6}" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 1)"/>` +
-      `<path d="${d}" fill="none" stroke="${shade}" stroke-width="${w + 0.8}" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path d="${d}" fill="none" stroke="#fff" stroke-width="${f(w * 0.3)}" stroke-linecap="round" stroke-linejoin="round" opacity=".75" transform="translate(-.5 -.7)"/>`;
-  }
-  function dotsAlong(pts, every, r, color, edge) {
-    let s = '';
-    for (let i = 0; i < pts.length; i += every) s += pearl(pts[i][0], pts[i][1], r, color, edge);
-    return s;
-  }
-  function icingLayer(pts, colorKey) {
-    const c = ICING[colorKey];
-    const g = nid('ig');
-    const d = smoothClosed(pts.filter((_, i) => i % 3 === 0));
-    // icing: a soft dark rim, glossy fill, and a curved shine
+  function rayShape(sdf) {
+    const cache = {};
+    const loops = (inset) => cache[inset] || (cache[inset] = contours(sdf, -inset).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))));
     return {
-      defs: icingGrad(g, c),
-      body: `<path d="${d}" fill="${c[2]}" transform="translate(0 1.4)"/>` +
-        `<path d="${d}" fill="url(#${g})" stroke="${c[2]}" stroke-width="1.2"/>`,
+      sdf,
+      loops,
+      pts(inset = 0, count = 220) { const l = loops(inset)[0]; return l ? resample(l, count) : [[0, 0]]; },
     };
   }
-  function shine(pts) {
-    // a crescent highlight in the upper-left of the icing
-    let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-    pts.forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); });
-    const cx = lerp(minX, maxX, 0.3), cy = lerp(minY, maxY, 0.26);
-    const w = (maxX - minX) * 0.2;
-    const cid = nid('sc');
-    return `<clipPath id="${cid}"><path d="${ptsToPath(pts)}"/></clipPath><g clip-path="url(#${cid})"><path d="M${f(cx - w)} ${f(cy + w * 0.5)} Q${f(cx - w * 0.6)} ${f(cy - w * 0.6)} ${f(cx + w * 0.7)} ${f(cy - w * 0.75)}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>` +
-      `<circle cx="${f(cx + w * 1.25)}" cy="${f(cy - w * 0.8)}" r="1.7" fill="#fff" opacity=".8"/></g>`;
+  const polarSdf = (rf) => (x, y) => {
+    const t = Math.atan2(x, -y);
+    return Math.hypot(x, y) - rf(t);
+  };
+  const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+  const circ = (cx, cy, r) => (x, y) => Math.hypot(x - cx, y - cy) - r;
+  function cubicPoly(start, segs, per = 36) {
+    const pts = [start];
+    let p = start;
+    for (const [c1, c2, e] of segs) {
+      for (let i = 1; i <= per; i++) {
+        const t = i / per, u = 1 - t;
+        pts.push([
+          u * u * u * p[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * e[0],
+          u * u * u * p[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * e[1],
+        ]);
+      }
+      p = e;
+    }
+    pts.pop();
+    return pts;
+  }
+  function polySdf(poly) {
+    return (x, y) => {
+      let d = 1e9;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [ax, ay] = poly[j], [bx, by] = poly[i];
+        const vx = bx - ax, vy = by - ay;
+        const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)));
+        d = Math.min(d, Math.hypot(x - ax - vx * t, y - ay - vy * t));
+      }
+      return inPoly(x, y, poly) ? -d : d;
+    };
+  }
+  // a plump heart with a soft, blunt point
+  const HEART_POLY = cubicPoly([0, -22], [
+    [[5, -36], [15, -43], [26, -43]], [[39, -43], [48, -32], [48, -17]], [[48, 4], [30, 23], [10, 37]],
+    [[5, 41], [-5, 41], [-10, 37]], [[-30, 23], [-48, 4], [-48, -17]], [[-48, -32], [-39, -43], [-26, -43]],
+    [[-15, -43], [-5, -36], [0, -22]],
+  ]);
+  // a chunky teddy: soft-blended head, ears, arms and legs make one outline
+  const teddySdf = (() => {
+    const parts = [circ(0, -13, 26), circ(-20.5, -34, 10), circ(20.5, -34, 10), circ(0, 20, 18),
+      circ(-23, 11, 8.6), circ(23, 11, 8.6), circ(-11, 36, 10), circ(11, 36, 10)];
+    return (x, y) => parts.reduce((d, p) => smin(d, p(x, y), 4.5), 1e9);
+  })();
+  const roundRectSdf = (w, h, r) => (x, y) => {
+    const qx = Math.abs(x) - (w - r), qy = Math.abs(y) - (h - r);
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+  };
+  const SHAPES = {
+    scallop: rayShape(polarSdf((t) => 44 * (0.9 + 0.1 * Math.pow(Math.abs(Math.cos(t * 7)), 0.55)))),
+    round: rayShape(polarSdf(() => 43)),
+    star: rayShape(polarSdf((t) => 47 * (0.62 + 0.38 * Math.pow((Math.cos(t * 5) + 1) / 2, 1.5))), 0, 0),
+    flower: rayShape(polarSdf((t) => 45 * (0.76 + 0.24 * Math.pow(Math.abs(Math.cos(t * 3)), 0.7)))),
+    heart: rayShape(polySdf(HEART_POLY), 0, -3),
+    teddy: rayShape(teddySdf, 0, -2),
+    biscuit: rayShape(roundRectSdf(47, 35, 11)),
+  };
+  const shapePath = (shape, inset = 0) => SHAPES[shape].loops(inset).map((l) => ptsToPath(resample(l, Math.max(24, Math.round(l.length / 2))))).join('');
+
+  // ---------------------------------------------------------------- palette (flat)
+  const DOUGH = {
+    vanilla: { fill: '#f8d7a4', dot: '#cf8a52' },
+    cocoa: { fill: '#9b5f3f', dot: '#6c3c25' },
+    raw: { fill: '#fdeed6', dot: '#ebcfa3' },
+    burnt: { fill: '#5f3e2f', dot: '#3b251a' },
+  };
+  const ICING = {
+    pink: ['#ffadc9', '#ec84a8'],
+    cherry: ['#f97b8f', '#d9576c'],
+    white: ['#fffaf2', '#ebd8c7'],
+    lemon: ['#ffe27a', '#e9bd45'],
+    mint: ['#a6e5c7', '#72c5a0'],
+    lavender: ['#cdb8f5', '#a58ddf'],
+    sky: ['#a9d8f7', '#76b3dd'],
+    cocoa: ['#8a5236', '#6a3a24'],
+  };
+  const SPRINKLES = ['#ff7eb0', '#ffc94d', '#6fd0a8', '#7fbcf5', '#b896f5', '#ff9a6b'];
+  const PIPE = '#fffaf2', PIPE_EDGE = '#dcbca6';
+
+  // ---------------------------------------------------------------- flat pieces
+  function dot(x, y, r, c) { return `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${c}"/>`; }
+  function ringDots(shape, inset, n, r, c, phase = 0) {
+    const pts = SHAPES[shape].pts(inset, 240);
+    let s = '';
+    for (let i = 0; i < n; i++) { const p = pts[Math.floor(((i + phase) / n) * 240) % 240]; s += dot(p[0], p[1], r, c); }
+    return s;
+  }
+  function gridDots(shape, inset, gap, r, colors, filter = () => true) {
+    const sdf = SHAPES[shape].sdf;
+    let s = '', n = 0;
+    for (let row = -6; row <= 6; row++) {
+      for (let col = -6; col <= 6; col++) {
+        const x = col * gap + (row % 2 ? gap / 2 : 0), y = row * gap * 0.87;
+        if (sdf(x, y) < -inset && filter(x, y)) s += dot(x, y, r, Array.isArray(colors) ? colors[n++ % colors.length] : colors);
+      }
+    }
+    return s;
+  }
+  function sprinkleField(shape, inset, seed, n, colors = SPRINKLES) {
+    const r = rng(seed), sdf = SHAPES[shape].sdf;
+    let s = '', tries = 0;
+    while (n > 0 && tries++ < 2000) {
+      const x = (r() - 0.5) * 96, y = (r() - 0.5) * 96;
+      if (sdf(x, y) >= -inset) continue;
+      s += `<rect x="${f(x - 3.6)}" y="${f(y - 1.3)}" width="7.2" height="2.6" rx="1.3" fill="${colors[Math.floor(r() * colors.length)]}" transform="rotate(${Math.round(r() * 180)} ${f(x)} ${f(y)})"/>`;
+      n--;
+    }
+    return s;
+  }
+  function piped(d, color = PIPE, w = 3.4, edge = PIPE_EDGE) {
+    return `<path d="${d}" fill="none" stroke="${edge}" stroke-width="${w + 1.8}" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  function pipedDots(shape, inset, n, r = 2.6, color = PIPE, edge = PIPE_EDGE, phase = 0.5) {
+    const pts = SHAPES[shape].pts(inset, 240);
+    let s = '';
+    for (let i = 0; i < n; i++) { const p = pts[Math.floor(((i + phase) / n) * 240) % 240]; s += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r + 0.8}" fill="${edge}"/><circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r}" fill="${color}"/>`; }
+    return s;
+  }
+  const icing = (shape, inset, key) => `<path d="${shapePath(shape, inset)}" fill="${ICING[key][0]}" stroke="${ICING[key][1]}" stroke-width="2" stroke-linejoin="round"/>`;
+  function clipTo(shape, inset, inner) {
+    const id = nid('cp');
+    return `<clipPath id="${id}"><path d="${shapePath(shape, inset)}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`;
+  }
+
+  // the simple pressed-in marks every plain cookie has
+  function plainMarks(shape, c) {
+    switch (shape) {
+      case 'scallop': return ringDots('scallop', 11, 12, 2.4, c) + ringDots('round', 28, 6, 2.4, c, 0.5) + dot(0, 0, 2.4, c);
+      case 'round':
+        return ringDots('round', 7, 18, 1.8, c) +
+          `<text x="0" y="4.5" text-anchor="middle" font-family="'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif" font-weight="700" font-size="12.5" letter-spacing=".6" fill="${c}">BISCUIT</text>`;
+      case 'heart': return gridDots('heart', 8, 15, 2.8, c);
+      case 'teddy': return teddyFace(c, c) + dot(0, 16, 2.2, c) + dot(0, 26, 2.2, c) + dot(-20.5, -34, 3.6, c) + dot(20.5, -34, 3.6, c);
+      case 'star': {
+        let s = dot(0, 0, 2.6, c);
+        for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; s += dot(Math.sin(a) * 25, -Math.cos(a) * 25, 2.6, c); }
+        return s;
+      }
+      case 'flower': {
+        let s = `<circle r="10" fill="none" stroke="${c}" stroke-width="2.2" stroke-dasharray="1 4.2" stroke-linecap="round"/>`;
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; s += dot(Math.sin(a) * 28, -Math.cos(a) * 28, 2.6, c); }
+        return s + dot(0, 0, 2.6, c);
+      }
+      case 'biscuit': {
+        let s = '';
+        for (const y of [-11, 11]) for (const x of [-27, -9, 9, 27]) s += dot(x, y, 2.5, c);
+        return s;
+      }
+    }
+    return '';
+  }
+  function teddyFace(eye, nose) {
+    return dot(-9, -17, 2.9, eye) + dot(9, -17, 2.9, eye) +
+      `<ellipse cx="0" cy="-10" rx="3.2" ry="2.4" fill="${nose}"/><path d="M-3.6 -6.4 Q0 -3.6 3.6 -6.4" fill="none" stroke="${nose}" stroke-width="1.6" stroke-linecap="round"/>`;
   }
 
   // ---------------------------------------------------------------- cookie
-  // cookie(shape, opts): opts.dough, opts.deco (a function returning {defs, body})
+  // cookie(shape, opts): opts.dough, opts.deco (a function returning {body})
   function cookie(shape, opts = {}) {
     const size = opts.size || 120;
     const d = DOUGH[opts.dough || 'vanilla'];
-    const g = nid('dg');
-    let defs = '', body = '';
-    if (shape === 'teddy') {
-      defs += doughGrad(g, d, true);
-      const shadow = TEDDY.map(([x, y, r]) => `<circle cx="${x}" cy="${y + 4}" r="${r + 1.5}"/>`).join('');
-      const outline = TEDDY.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 1.5}"/>`).join('');
-      const fill = TEDDY.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('');
-      const rim = TEDDY.map(([x, y, r]) => `<circle cx="${x - 1}" cy="${y - 1.5}" r="${Math.max(r - 4, 2)}"/>`).join('');
-      body += `<g fill="rgba(107,63,42,.18)">${shadow}</g><g fill="${OUT}">${outline}</g><g fill="url(#${g})">${fill}</g><ellipse cx="-6" cy="-28" rx="11" ry="7" fill="${d.hi}" opacity=".45"/><ellipse cx="-6" cy="8" rx="10" ry="8" fill="${d.hi}" opacity=".3"/>`;
-      if (opts.dough !== 'raw') {
-        // ear centres, muzzle and pressed-in face: plain teddies still have a face
-        body += `<circle cx="-17" cy="-37" r="4.5" fill="${d.lo}" opacity=".45"/><circle cx="17" cy="-37" r="4.5" fill="${d.lo}" opacity=".45"/>`;
-      }
-      if (!opts.deco) {
-        const fc = opts.dough === 'raw' ? d.lo : '#7a4526';
-        body += `<ellipse cx="0" cy="-12" rx="9" ry="7" fill="${d.hi}" opacity=".55"/>` +
-          `<circle cx="-8" cy="-22" r="2.4" fill="${fc}"/><circle cx="8" cy="-22" r="2.4" fill="${fc}"/>` +
-          `<ellipse cx="0" cy="-14" rx="2.6" ry="2" fill="${fc}"/>` +
-          `<path d="M-3.5 -10.5 Q0 -8 3.5 -10.5" fill="none" stroke="${fc}" stroke-width="1.4" stroke-linecap="round"/>`;
-        if (opts.dough !== 'raw') body += speckles(TEDDY_POLY, d, 7, 8);
-      }
-    } else {
-      const S = SHAPES[shape];
-      const pts = S.pts(0);
-      const path = ptsToPath(pts);
-      defs += doughGrad(g, d, false);
-      body += `<path d="${path}" fill="rgba(107,63,42,.18)" transform="translate(0 4)"/>` +
-        `<path d="${path}" fill="url(#${g})" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>`;
-      // lighter top surface inside the baked rim
-      const inner = S.pts(5);
-      body += `<path d="${ptsToPath(inner)}" fill="${d.hi}" opacity=".28"/>`;
-      if (!opts.deco) {
-        body += speckles(S.pts(6), d, shape.length * 13, opts.dough === 'raw' ? 6 : 16);
-        if (shape === 'biscuit') {
-          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j += 2) {
-            body += `<circle cx="${i * 18}" cy="${j * 9}" r="2.1" fill="${d.lo}" opacity=".8"/><circle cx="${i * 18 + 0.6}" cy="${j * 9 + 0.7}" r="1.2" fill="${d.hi}" opacity=".6"/>`;
-          }
-        }
-        if (opts.dough === 'burnt') {
-          body += `<path d="M-16 -8 q6 -6 12 0 t12 0" fill="none" stroke="#1d110b" stroke-width="2" stroke-linecap="round" opacity=".6"/>`;
-        }
-      }
-    }
-    if (opts.deco) {
-      const r = opts.deco(shape);
-      defs += r.defs || '';
-      body += r.body;
-    }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 120 120" width="${size}" height="${size}"><defs>${defs}</defs>${body}</svg>`;
+    let body = `<path d="${shapePath(shape)}" fill="${d.fill}" stroke="${OUT}" stroke-width="3.4" stroke-linejoin="round"/>`;
+    body += opts.deco ? opts.deco(shape, d).body : plainMarks(shape, d.dot);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 120 120" width="${size}" height="${size}">${body}</svg>`;
   }
-  // approximate teddy outline as polygon for sprinkles / speckles
-  const TEDDY_POLY = (() => {
-    const pts = [];
-    for (let a = 0; a < 64; a++) {
-      const t = (a / 64) * TAU;
-      // ray-cast against circles for the far hit
-      let best = 0;
-      for (const [cx, cy, r] of TEDDY) {
-        for (let dd = 0; dd < 60; dd += 0.5) {
-          const x = Math.cos(t) * dd, y = Math.sin(t) * dd;
-          if ((x - cx) ** 2 + (y - cy) ** 2 < (r - 3) ** 2) best = Math.max(best, dd);
-        }
-      }
-      pts.push([Math.cos(t) * best, Math.sin(t) * best]);
-    }
-    return pts;
-  })();
+  const TEDDY_POLY = null; // kept for older callers
 
   // ---------------------------------------------------------------- designs
   const DESIGNS = {
     pinkScallop: {
       name: 'Pink Lace', shape: 'scallop',
-      deco: (s) => {
-        const p = SHAPES[s].pts(7);
-        const ic = icingLayer(p, 'pink');
-        const ring = SHAPES[s].pts(11, 252);
-        return { defs: ic.defs, body: ic.body + shine(p) + dotsAlong(ring, 18, 2.6) + pearl(0, 0, 4.6) + dotsAlong(SHAPES.round.pts(32, 8), 1, 2.1, '#fffaf4', '#e7c9d4') };
+      deco: (s, d) => {
+        let wavy = '';
+        for (let i = 0; i <= 160; i++) {
+          const t = (i / 160) * TAU, r = 25.5 + 3.4 * Math.pow(Math.abs(Math.cos(t * 7)), 0.5);
+          wavy += (i ? 'L' : 'M') + `${f(Math.sin(t) * r)} ${f(-Math.cos(t) * r)}`;
+        }
+        return { body: ringDots('scallop', 8, 14, 2, d.dot, 0.5) + `<circle r="28" fill="${ICING.pink[0]}" stroke="${ICING.pink[1]}" stroke-width="2"/>` +
+          piped(wavy + 'Z', PIPE, 3) + ringDots('round', 33, 6, 2.6, PIPE) + dot(0, 0, 3.4, PIPE) };
       },
     },
     sprinkleRound: {
       name: 'Sprinkle Party', shape: 'scallop',
+      deco: (s) => ({ body: icing(s, 7, 'white') + sprinkleField(s, 11, 11, 26) }),
+    },
+    lemonDots: {
+      name: 'Lemon Drop', shape: 'round',
+      deco: (s) => ({ body: icing(s, 6, 'lemon') + gridDots(s, 11, 13, 2.7, ['#ff7eb0', '#7fbcf5', '#6fd0a8', '#b896f5', '#ff9a6b']) }),
+    },
+    chocStripe: {
+      name: 'Choc Stripe', shape: 'round',
       deco: (s) => {
-        const p = SHAPES[s].pts(8);
-        const ic = icingLayer(p, 'white');
-        return { defs: ic.defs, body: ic.body + sprinkleField(SHAPES[s].pts(12), 11, 26) + shine(p) };
+        let lines = '';
+        for (let x = -30; x <= 30; x += 10) lines += piped(`M${x} -40 V40`, '#ffd3e0', 2.8, '#5a3020');
+        return { body: icing(s, 5, 'cocoa') + clipTo(s, 9, lines) };
       },
     },
     sweetheart: {
       name: 'Sweetheart', shape: 'heart',
-      deco: (s) => {
-        const p = SHAPES[s].pts(6);
-        const ic = icingLayer(p, 'cherry');
-        const edge = SHAPES[s].pts(10, 90);
-        // a piped scalloped border
-        let d = `M${f(edge[0][0])} ${f(edge[0][1])}`;
-        for (let i = 0; i < edge.length; i++) {
-          const a = edge[i], b = edge[(i + 1) % edge.length];
-          const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-          const nx = -(b[1] - a[1]), ny = b[0] - a[0];
-          const L = Math.hypot(nx, ny) || 1;
-          d += `Q${f(mx + (nx / L) * 2.2)} ${f(my + (ny / L) * 2.2)} ${f(b[0])} ${f(b[1])}`;
-        }
-        const small = 'M0 14 C-12 4 -12 -8 -5 -8 C-2 -8 0 -5 0 -3 C0 -5 2 -8 5 -8 C12 -8 12 4 0 14Z';
-        return { defs: ic.defs, body: ic.body + shine(p) + piped(d, '#fffaf4', 2.6) + `<path d="${small}" fill="#ffd3dc" stroke="#fffaf4" stroke-width="2.4" stroke-linejoin="round"/>` + `<path d="M-6 -3 q2 -3 4 -1" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>` };
-      },
+      deco: (s) => ({ body: icing(s, 6, 'cherry') + pipedDots(s, 11, 18, 2.4) +
+        `<path d="M0 12 C-12 4 -12 -8 -5.5 -8 C-2 -8 0 -5.5 0 -3.5 C0 -5.5 2 -8 5.5 -8 C12 -8 12 4 0 12Z" fill="${PIPE}" stroke="${PIPE_EDGE}" stroke-width="1.6" stroke-linejoin="round"/>` }),
     },
     sprinkleHeart: {
       name: 'Confetti Heart', shape: 'heart',
-      deco: (s) => {
-        const p = SHAPES[s].pts(6);
-        const ic = icingLayer(p, 'pink');
-        return { defs: ic.defs, body: ic.body + sprinkleField(SHAPES[s].pts(11), 5, 22, ['#ffffff', '#ffd15c', '#8fc4ff', '#c7a6ff', '#7fd6b4']) + shine(p) };
-      },
+      deco: (s) => ({ body: icing(s, 6, 'pink') + piped(shapePath(s, 9), PIPE, 2.6) + sprinkleField(s, 13, 5, 20, ['#ffffff', '#ffc94d', '#7fbcf5', '#b896f5', '#6fd0a8']) }),
     },
     honeyTeddy: {
-      name: 'Bow Teddy', shape: 'teddy',
-      deco: () => {
-        const g = nid('ig'), c = ICING.white;
-        let b = '';
-        // muzzle and belly icing
-        b += `<ellipse cx="0" cy="-12.5" rx="9.5" ry="7.5" fill="${c[2]}" transform="translate(0 1)"/><ellipse cx="0" cy="-12.5" rx="9.5" ry="7.5" fill="url(#${g})" stroke="${c[2]}" stroke-width="1"/>`;
-        b += `<path d="M0 32 C-14 22 -14 8 -6 8 C-3 8 0 11 0 13 C0 11 3 8 6 8 C14 8 14 22 0 32Z" fill="#f2667c" stroke="#c7455c" stroke-width="1.2"/><path d="M-7 13 q2 -3 5 -1" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`;
-        // chocolate face
-        b += `<ellipse cx="-8" cy="-23" rx="2.6" ry="3.1" fill="#4a2a1a"/><ellipse cx="8" cy="-23" rx="2.6" ry="3.1" fill="#4a2a1a"/><circle cx="-8.8" cy="-24.2" r="1" fill="#fff"/><circle cx="7.2" cy="-24.2" r="1" fill="#fff"/>`;
-        b += `<ellipse cx="0" cy="-15" rx="3" ry="2.2" fill="#4a2a1a"/><path d="M-3.5 -11 Q0 -8 3.5 -11" fill="none" stroke="#4a2a1a" stroke-width="1.4" stroke-linecap="round"/>`;
-        b += `<ellipse cx="-14" cy="-15" rx="3.2" ry="2" fill="#ff9cc4" opacity=".75"/><ellipse cx="14" cy="-15" rx="3.2" ry="2" fill="#ff9cc4" opacity=".75"/>`;
-        // a pink bow on one ear
-        b += `<g transform="translate(15 -40) rotate(18)"><path d="M0 0 C-4 -7 -12 -6 -11 1 C-10 7 -4 5 0 0 C4 5 10 7 11 1 C12 -6 4 -7 0 0Z" fill="#ff9cc4" stroke="#e46f9d" stroke-width="1.2"/><circle r="2.6" fill="#ffd3e4" stroke="#e46f9d" stroke-width="1"/></g>`;
-        return { defs: icingGrad(g, c), body: b };
-      },
+      name: 'Snow Teddy', shape: 'teddy',
+      deco: (s) => ({ body: icing(s, 3.5, 'white') + gridDots(s, 7, 10, 2.3, ['#ff7eb0', '#7fbcf5', '#ffc94d', '#6fd0a8', '#b896f5'], (x, y) => y > 3) +
+        teddyFace('#6a3a24', '#6a3a24') + `<ellipse cx="-13" cy="-11" rx="3.4" ry="2.2" fill="#ffadc9"/><ellipse cx="13" cy="-11" rx="3.4" ry="2.2" fill="#ffadc9"/>` +
+        dot(-20.5, -34, 3.8, '#ffadc9') + dot(20.5, -34, 3.8, '#ffadc9') }),
     },
     cocoaTeddy: {
       name: 'Cocoa Teddy', shape: 'teddy', dough: 'cocoa',
-      deco: () => {
-        let b = '';
-        b += `<ellipse cx="0" cy="-12.5" rx="9" ry="7" fill="#f6dfc4" stroke="#d9b896" stroke-width="1"/>`;
-        b += `<circle cx="-8" cy="-23" r="2.6" fill="#fffaf4"/><circle cx="8" cy="-23" r="2.6" fill="#fffaf4"/><circle cx="-8" cy="-23" r="1.4" fill="#2e1a10"/><circle cx="8" cy="-23" r="1.4" fill="#2e1a10"/>`;
-        b += `<ellipse cx="0" cy="-15" rx="3" ry="2.2" fill="#2e1a10"/><path d="M-3.5 -11 Q0 -8 3.5 -11" fill="none" stroke="#2e1a10" stroke-width="1.3" stroke-linecap="round"/>`;
-        // piped belly swirl and button pearls
-        b += piped('M-10 18 C-10 8 10 8 10 18 C10 26 -6 28 -6 19 C-6 13 4 13 4 18', '#fffaf4', 2.6);
-        b += pearl(-25, 6, 2.6, '#ffd3e4', '#e46f9d') + pearl(25, 6, 2.6, '#ffd3e4', '#e46f9d');
-        b += pearl(-17, -37, 2.4, '#ffd3e4', '#e46f9d') + pearl(17, -37, 2.4, '#ffd3e4', '#e46f9d');
-        return { body: b };
-      },
+      deco: () => ({ body: teddyFace(PIPE, PIPE) + piped('M-8 8 L8 16 M8 8 L-8 16', '#ffadc9', 3) + dot(0, 12, 2.4, '#ffadc9') +
+        dot(0, 23, 2.6, PIPE) + dot(0, 31, 2.6, PIPE) + dot(-20.5, -34, 3.6, '#ffadc9') + dot(20.5, -34, 3.6, '#ffadc9') }),
     },
     twinkleStar: {
       name: 'Twinkle Star', shape: 'star',
       deco: (s) => {
-        const p = SHAPES[s].pts(6);
-        const ic = icingLayer(p, 'lemon');
-        const edge = SHAPES[s].pts(10, 200);
-        return { defs: ic.defs, body: ic.body + shine(p) + piped(ptsToPath(edge), '#fffaf4', 2.4) + pearl(0, 0, 4, '#f7f3ff', '#b9b2cf') + dotsAlong(SHAPES.star.pts(26, 5), 1, 2.4, '#f7f3ff', '#b9b2cf') };
+        let tips = '';
+        for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; tips += dot(Math.sin(a) * 27, -Math.cos(a) * 27, 2.6, PIPE); }
+        return { body: icing(s, 6, 'lemon') + piped(shapePath(s, 11), PIPE, 2.6) + tips + dot(0, 0, 4.4, '#ff7eb0') };
       },
     },
     mintFlower: {
       name: 'Mint Daisy', shape: 'flower',
       deco: (s) => {
-        const p = SHAPES[s].pts(6);
-        const ic = icingLayer(p, 'mint');
-        let lines = '';
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * TAU;
-          const x = Math.sin(a), y = -Math.cos(a);
-          lines += piped(`M${f(x * 14)} ${f(y * 14)} L${f(x * 27)} ${f(y * 27)}`, '#fffaf4', 2.2);
-        }
-        const centre = `<circle r="10" fill="#e3b543" transform="translate(0 1)"/><circle r="10" fill="#ffdf72" stroke="#e3b543" stroke-width="1.2"/>` +
-          dotsAlong(SHAPES.round.pts(36, 6).map(([x, y]) => [x, y]), 1, 1.5, '#fff6c4', '#e3b543') + `<path d="M-5 -4 q2 -3 5 -3" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`;
-        return { defs: ic.defs, body: ic.body + shine(p) + lines + centre };
+        let petals = '';
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; petals += dot(Math.sin(a) * 27, -Math.cos(a) * 27, 3, PIPE) + dot(Math.sin(a) * 18, -Math.cos(a) * 18, 1.8, PIPE); }
+        return { body: icing(s, 6, 'mint') + petals + `<circle r="10" fill="${ICING.lemon[0]}" stroke="${ICING.lemon[1]}" stroke-width="2"/>` + dot(0, 0, 2.4, '#ff9a6b') };
       },
     },
     lavenderSwirl: {
       name: 'Lavender Swirl', shape: 'round',
       deco: (s) => {
-        const p = SHAPES[s].pts(6);
-        const ic = icingLayer(p, 'lavender');
         let d = '';
         for (let i = 0; i <= 120; i++) {
-          const t = (i / 120) * 3.2 * TAU;
-          const r = 2 + (i / 120) * 27;
+          const t = (i / 120) * 3.2 * TAU, r = 2 + (i / 120) * 27;
           d += (i ? 'L' : 'M') + `${f(Math.cos(t) * r)} ${f(Math.sin(t) * r)}`;
         }
-        return { defs: ic.defs, body: ic.body + shine(p) + piped(d, '#fffaf4', 2.6) };
+        return { body: icing(s, 6, 'lavender') + piped(d, PIPE, 2.6) };
       },
     },
     chocoBiscuit: {
       name: 'Choc-Dip Biscuit', shape: 'biscuit',
-      deco: (s) => {
-        const pts = SHAPES[s].pts(0);
+      deco: (s, d) => {
+        let b = '';
+        for (const y of [-11, 11]) for (const x of [-27, -9]) b += dot(x, y, 2.5, d.dot);
         const clip = nid('cl');
-        let b = `<clipPath id="${clip}"><path d="M8 -60 C14 -20 2 20 14 60 L70 60 L70 -60Z"/></clipPath>`;
-        // dock holes on the plain half
-        for (const [x, y] of [[-26, -12], [-26, 12], [-8, -12], [-8, 12]]) {
-          b += `<circle cx="${x}" cy="${y}" r="2.1" fill="${DOUGH.vanilla.lo}" opacity=".8"/>`;
-        }
-        b += `<g clip-path="url(#${clip})"><path d="${ptsToPath(pts)}" fill="#7a4a30" stroke="${OUT}" stroke-width="2.8"/>` +
-          `<path d="${ptsToPath(SHAPES[s].pts(4))}" fill="#8f5a3b"/>` +
-          `<path d="M14 -30 Q24 -34 36 -28" fill="none" stroke="#c99a7c" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>` +
-          sprinkleField(SHAPES[s].pts(6), 3, 12, ['#ff7eb0', '#ffffff', '#ffd15c', '#8fc4ff']) + `</g>`;
-        b += `<path d="M8 -34 C14 -20 2 20 12 34" fill="none" stroke="#5a3420" stroke-width="2" opacity=".5"/>`;
+        b += `<clipPath id="${clip}"><path d="M6 -60 C12 -20 0 20 12 60 L70 60 L70 -60Z"/></clipPath><g clip-path="url(#${clip})">` +
+          `<path d="${shapePath(s)}" fill="${ICING.cocoa[0]}" stroke="${OUT}" stroke-width="3.4"/>` + sprinkleField(s, 5, 3, 12, ['#ff7eb0', '#ffffff', '#ffc94d', '#7fbcf5']) + `</g>` +
+          `<path d="M6 -35 C12 -20 0 20 10 35" fill="none" stroke="${ICING.cocoa[1]}" stroke-width="2.2"/>`;
         return { body: b };
       },
     },
@@ -423,6 +371,11 @@ const Art = (() => {
     const D = DESIGNS[key];
     return cookie(D.shape, { size, dough: D.dough, deco: D.deco });
   }
+  // a cookie's inner body without its svg wrapper (for things held, in ovens or on shelves)
+  function innerCookie(shape, dough, deco) {
+    return cookie(shape, { dough, deco }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  }
+
 
   // ---------------------------------------------------------------- Hazel
   // a smooth tapered limb along a quadratic curve, with a rounded end
@@ -608,11 +561,6 @@ const Art = (() => {
     return `<path d="${d}" fill="#fff" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>` +
       `<path d="M${x0 + 4} ${y0 + 2} C${x0 + 30} ${y0 - 2} ${x1 - 30} ${y1 - 2} ${x1 - 4} ${y1 + 1}" fill="none" stroke="${HZ.dress}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
   }
-  // a cookie's inner body without its svg wrapper (for things held or on shelves)
-  function innerCookie(shape, dough, deco) {
-    const s = cookie(shape, { dough, deco });
-    return s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
-  }
   function whisk(x, y, rot) {
     let wires = '';
     for (const w of [-7, -3.5, 0, 3.5, 7]) wires += `<path d="M${x} ${y} C${x + w * 1.6} ${y - 14} ${x + w * 1.4} ${y - 30} ${x} ${y - 36}" fill="none" stroke="#9aa6b5" stroke-width="1.6"/>`;
@@ -645,83 +593,55 @@ const Art = (() => {
   }
 
 
-  // ---------------------------------------------------------------- kitchen props
+  // ---------------------------------------------------------------- kitchen props (flat)
+  const SW = `stroke="${OUT}" stroke-width="3" stroke-linejoin="round"`;
   function oven(state = 'baking', size = 260) {
-    const glow = nid('og'), body = nid('ob');
-    const inside = state === 'empty' ? '' :
+    const inside = ['empty', 'lit', 'burntlit'].includes(state) ? '' :
       `<g transform="translate(130 150)">` +
       [-44, 0, 44].map((dx, i) => `<g transform="translate(${dx} 6) scale(.3)">${innerCookie(['heart', 'scallop', 'star'][i], state === 'burnt' ? 'burnt' : 'vanilla')}</g>`).join('') + `</g>`;
-    const glowCol = state === 'burnt' ? ['#ffb36b', '#e0663f'] : ['#fff1b8', '#ffb35c'];
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" width="${size}" height="${f(size * 250 / 260)}"><defs>
-      <linearGradient id="${body}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4ea"/><stop offset="1" stop-color="#f6dccb"/></linearGradient>
-      <radialGradient id="${glow}" cx=".5" cy=".55" r=".7"><stop offset="0" stop-color="${glowCol[0]}"/><stop offset="1" stop-color="${glowCol[1]}"/></radialGradient></defs>
-      <ellipse cx="130" cy="240" rx="112" ry="8" fill="rgba(107,63,42,.16)"/>
-      <rect x="34" y="226" width="22" height="14" rx="5" fill="#d96f7c" stroke="${OUT}" stroke-width="2.6"/><rect x="204" y="226" width="22" height="14" rx="5" fill="#d96f7c" stroke="${OUT}" stroke-width="2.6"/>
-      <rect x="20" y="20" width="220" height="212" rx="34" fill="url(#${body})" stroke="${OUT}" stroke-width="3"/>
-      <path d="M22 66 H238" stroke="${OUT}" stroke-width="2.6"/>
-      <path d="M22 66 V54 C22 34 38 22 54 22 H206 C222 22 238 34 238 54 V66 Z" fill="#f6a9b9" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M44 32 H120" stroke="#ffd3dc" stroke-width="4" stroke-linecap="round"/>
+    const glow = state === 'burnt' || state === 'burntlit' ? '#f08a5d' : state === 'empty' ? '#f7d9b8' : '#ffc46b';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" width="${size}" height="${f(size * 250 / 260)}">
+      <rect x="34" y="224" width="22" height="16" rx="5" fill="#ec8a99" ${SW}/><rect x="204" y="224" width="22" height="16" rx="5" fill="#ec8a99" ${SW}/>
+      <rect x="20" y="20" width="220" height="210" rx="30" fill="#fff1e6" ${SW}/>
+      <path d="M22 66 V52 C22 34 36 22 52 22 H208 C224 22 238 34 238 52 V66 Z" fill="#f6a9b9" ${SW}/>
       ${dial(60, 44)}${dial(200, 44)}
-      <g transform="translate(130 44)"><rect x="-34" y="-11" width="68" height="22" rx="11" fill="#fffaf3" stroke="${OUT}" stroke-width="2.4"/>
-        <rect x="-29" y="-6" width="${state === 'empty' ? 0 : state === 'burnt' ? 58 : 38}" height="12" rx="6" fill="${state === 'burnt' ? '#e0663f' : '#ffc14d'}"/>
-        <rect x="-29" y="-6" width="58" height="12" rx="6" fill="none" stroke="#e6cfc0" stroke-width="1.5"/>
-        <path d="M13 -6 V6" stroke="#7fd6b4" stroke-width="3" stroke-linecap="round"/><path d="M21 -6 V6" stroke="#f2667c" stroke-width="3" stroke-linecap="round"/></g>
-      <rect x="40" y="88" width="180" height="124" rx="22" fill="#e6cfc0" stroke="${OUT}" stroke-width="2.6"/>
-      <rect x="52" y="100" width="156" height="98" rx="16" fill="url(#${glow})" stroke="${OUT}" stroke-width="2.6"/>
-      <path d="M60 172 H200" stroke="#c98340" stroke-width="3" opacity=".6"/>
+      <g transform="translate(130 44)"><rect x="-34" y="-11" width="68" height="22" rx="11" fill="#fffaf2" stroke="${OUT}" stroke-width="2.6"/>
+        <rect x="-29" y="-6" width="${['empty', 'lit', 'burntlit'].includes(state) ? 0 : state === 'burnt' ? 58 : 38}" height="12" rx="6" fill="${state === 'burnt' ? '#f0675c' : '#ffc94d'}"/></g>
+      <rect x="40" y="86" width="180" height="126" rx="22" fill="#f3d4c2" ${SW}/>
+      <rect x="54" y="100" width="152" height="98" rx="14" fill="${glow}" ${SW}/>
+      <path d="M62 174 H198" stroke="${OUT}" stroke-width="2.6" stroke-linecap="round" opacity=".45"/>
       ${inside}
-      <path d="M62 112 Q80 104 98 106" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
-      <path d="M190 118 L176 150" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".35"/>
-      <rect x="72" y="76" width="116" height="10" rx="5" fill="#f6a9b9" stroke="${OUT}" stroke-width="2.4"/>
-      ${state === 'burnt' ? [116, 130, 144].map((x, i) => `<path d="M${x} 140 c-6 -5 6 -9 0 -14 c-6 -5 6 -9 0 -14" fill="none" stroke="#fff3ea" stroke-width="3.4" stroke-linecap="round" opacity="${i === 1 ? .9 : .7}"/>`).join('') : ''}
+      <rect x="72" y="74" width="116" height="10" rx="5" fill="#f6a9b9" stroke="${OUT}" stroke-width="2.6"/>
+      ${state === 'burnt' ? [116, 130, 144].map((x) => `<path d="M${x} 140 c-6 -5 6 -9 0 -14 c-6 -5 6 -9 0 -14" fill="none" stroke="#fff1e6" stroke-width="3.4" stroke-linecap="round"/>`).join('') : ''}
     </svg>`;
     function dial(x, y) {
-      return `<circle cx="${x}" cy="${y}" r="12" fill="#fffaf3" stroke="${OUT}" stroke-width="2.4"/><path d="M${x} ${y} L${x + 5} ${y - 7}" stroke="${OUT}" stroke-width="2.6" stroke-linecap="round"/><circle cx="${x - 4}" cy="${y - 4}" r="2" fill="#fff"/>`;
+      return `<circle cx="${x}" cy="${y}" r="12" fill="#fffaf2" stroke="${OUT}" stroke-width="2.6"/><path d="M${x} ${y} L${x + 5} ${y - 7}" stroke="${OUT}" stroke-width="2.8" stroke-linecap="round"/>`;
     }
   }
 
   function tin(shape, filled = 'raw', size = 150) {
-    // a shaped baking tin: a metal outline a little bigger than the cookie, with a rim
-    const pts = shape === 'teddy' ? null : SHAPES[shape].pts(-9);
-    const pts2 = shape === 'teddy' ? null : SHAPES[shape].pts(-3);
-    const m1 = nid('m'), m2 = nid('m');
-    let s = `<defs><linearGradient id="${m1}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f6fa"/><stop offset=".5" stop-color="#c6d0dc"/><stop offset="1" stop-color="#9eabbb"/></linearGradient>
-      <linearGradient id="${m2}" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e9eef4"/><stop offset="1" stop-color="#aab6c4"/></linearGradient></defs>`;
-    if (shape === 'teddy') {
-      const big = TEDDY.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 9}"/>`).join('');
-      const out = TEDDY.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 11.5}"/>`).join('');
-      const mid = TEDDY.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 3}"/>`).join('');
-      s += `<g fill="rgba(107,63,42,.18)" transform="translate(0 5)">${out}</g><g fill="${OUT}">${out}</g><g fill="url(#${m1})">${big}</g><g fill="${OUT}">${TEDDY.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 4.5}"/>`).join('')}</g><g fill="url(#${m2})">${mid}</g>`;
-    } else {
-      s += `<path d="${ptsToPath(pts)}" fill="rgba(107,63,42,.18)" transform="translate(0 5)"/><path d="${ptsToPath(pts)}" fill="url(#${m1})" stroke="${OUT}" stroke-width="2.8"/>` +
-        `<path d="${ptsToPath(pts2)}" fill="url(#${m2})" stroke="${OUT}" stroke-width="2"/>`;
-    }
-    s += `<path d="M-30 -40 Q-14 -50 4 -48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
+    // a shaped baking tin: a flat metal rim a little bigger than the cookie
+    let s = `<path d="${shapePath(shape, -9)}" fill="#d3dce6" ${SW}/>` +
+      `<path d="${shapePath(shape, -3)}" fill="#b9c6d4" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>`;
     if (filled) s += `<g transform="scale(.92)">${innerCookie(shape, filled)}</g>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-66 -66 132 132" width="${size}" height="${size}">${s}</svg>`;
   }
 
   function shelf(width = 520, cookies = []) {
-    const wood = nid('w');
-    let s = `<defs><linearGradient id="${wood}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7cfa0"/><stop offset="1" stop-color="#df9f6a"/></linearGradient></defs>`;
+    let s = '';
     const y = 110;
-    // brackets
-    for (const x of [40, width - 40]) s += `<path d="M${x - 8} ${y + 16} L${x + 8} ${y + 16} L${x + 8} ${y + 30} Q${x} ${y + 46} ${x - 8} ${y + 30}Z" fill="#df9f6a" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>`;
-    // cookies sitting on the shelf
+    for (const x of [40, width - 40]) s += `<path d="M${x - 8} ${y + 16} L${x + 8} ${y + 16} L${x + 8} ${y + 30} Q${x} ${y + 46} ${x - 8} ${y + 30}Z" fill="#e7a874" ${SW}/>`;
     cookies.forEach((key, i) => {
       const D = DESIGNS[key] || { shape: key };
       const x = 60 + i * ((width - 120) / Math.max(1, cookies.length - 1));
       s += `<g transform="translate(${f(x)} ${y - 29}) scale(.66)">${innerCookie(D.shape, D.dough, D.deco)}</g>`;
     });
-    s += `<rect x="8" y="${y}" width="${width - 16}" height="16" rx="6" fill="url(#${wood})" stroke="${OUT}" stroke-width="2.6"/>`;
-    s += `<path d="M18 ${y + 4} H${width - 18}" stroke="#ffe6c8" stroke-width="2.6" stroke-linecap="round"/>`;
-    // scalloped fabric trim under the shelf
+    s += `<rect x="8" y="${y}" width="${width - 16}" height="16" rx="6" fill="#f5c895" ${SW}/>`;
     let d = `M14 ${y + 16}`;
-    const n = Math.round((width - 28) / 26);
-    const w = (width - 28) / n;
+    const n = Math.round((width - 28) / 26), w = (width - 28) / n;
     for (let i = 0; i < n; i++) d += `a${f(w / 2)} ${f(w / 2.2)} 0 0 0 ${f(w)} 0`;
-    s += `<path d="${d}Z" fill="#f6a9b9" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>`;
-    for (let i = 0; i < n; i++) s += `<circle cx="${f(14 + w * i + w / 2)}" cy="${y + 24}" r="2" fill="#fffaf3"/>`;
+    s += `<path d="${d}Z" fill="#f6a9b9" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>`;
+    for (let i = 0; i < n; i++) s += `<circle cx="${f(14 + w * i + w / 2)}" cy="${y + 24}" r="2" fill="#fffaf2"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 160" width="${width}" height="160">${s}</svg>`;
   }
 
@@ -732,133 +652,107 @@ const Art = (() => {
   }
   function orderBox(key, have = 1, need = 3, size = 190) {
     const D = specOf(key);
-    const bx = nid('bx'), st = nid('st');
+    const st = nid('st');
     let pips = '';
     for (let i = 0; i < need; i++) {
       const x = 95 + (i - (need - 1) / 2) * 20;
       pips += i < have
-        ? `<circle cx="${x}" cy="164" r="6.5" fill="#7fd6b4" stroke="${OUT}" stroke-width="2"/><path d="M${x - 3.2} 164 l2.2 2.4 l4.2 -4.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<circle cx="${x}" cy="164" r="6.5" fill="#fffaf3" stroke="${OUT}" stroke-width="2"/>`;
+        ? `<circle cx="${x}" cy="164" r="6.5" fill="#6fd0a8" stroke="${OUT}" stroke-width="2.2"/><path d="M${x - 3.2} 164 l2.2 2.4 l4.2 -4.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<circle cx="${x}" cy="164" r="6.5" fill="#fffaf2" stroke="${OUT}" stroke-width="2.2"/>`;
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 196" width="${size}" height="${f(size * 196 / 190)}"><defs>
-      <pattern id="${st}" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#fff4f6"/><rect width="9" height="18" fill="#ffd8e2"/></pattern>
-      <linearGradient id="${bx}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffe9ef"/></linearGradient></defs>
-      <ellipse cx="95" cy="188" rx="80" ry="6" fill="rgba(107,63,42,.16)"/>
-      <path d="M22 54 L8 24 L60 30 Z" fill="#ffd8e2" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M168 54 L182 24 L130 30 Z" fill="#ffd8e2" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M20 54 H170 V164 Q170 172 162 172 H28 Q20 172 20 164 Z" fill="url(#${st})" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M20 54 L36 36 H154 L170 54 Z" fill="#ffc3d2" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-      <rect x="38" y="64" width="114" height="88" rx="16" fill="url(#${bx})" stroke="${OUT}" stroke-width="2.4"/>
-      <rect x="44" y="70" width="102" height="76" rx="12" fill="#fff7ef" stroke="#f1d6c6" stroke-width="1.6" stroke-dasharray="4 4"/>
+      <pattern id="${st}" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#fff4f6"/><rect width="9" height="18" fill="#ffd8e2"/></pattern></defs>
+      <path d="M22 54 L8 24 L60 30 Z" fill="#ffd8e2" ${SW}/>
+      <path d="M168 54 L182 24 L130 30 Z" fill="#ffd8e2" ${SW}/>
+      <path d="M20 54 H170 V164 Q170 174 160 174 H30 Q20 174 20 164 Z" fill="url(#${st})" ${SW}/>
+      <path d="M20 54 L36 36 H154 L170 54 Z" fill="#ffc3d2" ${SW}/>
+      <rect x="38" y="64" width="114" height="88" rx="16" fill="#fffaf2" stroke="${OUT}" stroke-width="2.6"/>
       <g transform="translate(95 107) scale(.58)">${innerCookie(D.shape, D.dough, D.deco)}</g>
-      <path d="M95 36 V54" stroke="#f2667c" stroke-width="7"/><path d="M95 36 V54" stroke="#ff9cb0" stroke-width="2.4"/>
-      <path d="M95 34 C84 20 70 26 76 36 C80 42 90 38 95 34 C100 38 110 42 114 36 C120 26 106 20 95 34Z" fill="#f2667c" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>
-      <circle cx="95" cy="34" r="4.5" fill="#ff9cb0" stroke="${OUT}" stroke-width="2"/>
+      <path d="M95 36 V54" stroke="#f0675c" stroke-width="7"/>
+      <path d="M95 34 C84 20 70 26 76 36 C80 42 90 38 95 34 C100 38 110 42 114 36 C120 26 106 20 95 34Z" fill="#f0675c" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="95" cy="34" r="4.5" fill="#ff9cb0" stroke="${OUT}" stroke-width="2.2"/>
       ${pips}
     </svg>`;
   }
 
   function wasteBin(size = 130) {
-    const g = nid('wb');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 150" width="${size}" height="${f(size * 150 / 130)}"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8e3d0"/><stop offset=".5" stop-color="#9dd6be"/><stop offset="1" stop-color="#7cc2a6"/></linearGradient></defs>
-      <ellipse cx="65" cy="142" rx="46" ry="6" fill="rgba(107,63,42,.16)"/>
-      <path d="M22 44 L30 134 Q31 140 38 140 H92 Q99 140 100 134 L108 44 Z" fill="url(#${g})" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M44 58 L48 126 M65 58 V126 M86 58 L82 126" stroke="#6cae94" stroke-width="3" stroke-linecap="round" opacity=".6"/>
-      <rect x="14" y="30" width="102" height="18" rx="9" fill="#c4ecdb" stroke="${OUT}" stroke-width="2.6"/>
-      <path d="M52 30 Q52 18 65 18 Q78 18 78 30" fill="none" stroke="${OUT}" stroke-width="2.6"/>
-      <path d="M24 36 H70" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>
-      <g transform="translate(65 92)"><circle r="18" fill="#fffaf3" stroke="${OUT}" stroke-width="2.2"/>
-        <g transform="scale(.17)">${innerCookie('round', 'burnt')}</g>
-        <path d="M-12 -12 L12 12" stroke="#f2667c" stroke-width="4" stroke-linecap="round"/></g>
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 150" width="${size}" height="${f(size * 150 / 130)}">
+      <path d="M22 46 L30 134 Q31 142 39 142 H91 Q99 142 100 134 L108 46 Z" fill="#f0675c" ${SW}/>
+      <rect x="12" y="30" width="106" height="20" rx="8" fill="#f78a7f" ${SW}/>
+      <rect x="32" y="78" width="66" height="28" rx="8" fill="#fffaf2" stroke="${OUT}" stroke-width="2.6"/>
+      <text x="65" y="98" text-anchor="middle" font-family="'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif" font-weight="700" font-size="17" letter-spacing="1" fill="#d9483d">WASTE</text>
     </svg>`;
   }
 
   // the ingredient jar: four glass tubes that drain as dough is mixed
   const INGREDIENTS = [
-    { key: 'flour', name: 'Flour', color: '#fffaf3', lo: '#eadfd2', icon: 'sack' },
-    { key: 'sugar', name: 'Sugar', color: '#ffd3e4', lo: '#f3a3c2', icon: 'cube' },
-    { key: 'butter', name: 'Butter', color: '#ffe48a', lo: '#efc44f', icon: 'butter' },
-    { key: 'milk', name: 'Milk', color: '#e3f1ff', lo: '#b7d3ee', icon: 'milk' },
+    { key: 'flour', name: 'Flour', color: '#fffaf2', icon: 'sack' },
+    { key: 'sugar', name: 'Sugar', color: '#ffc6db', icon: 'cube' },
+    { key: 'butter', name: 'Butter', color: '#ffe27a', icon: 'butter' },
+    { key: 'milk', name: 'Milk', color: '#cfe8ff', icon: 'milk' },
   ];
   function ingredientJar(levels = [0.85, 0.5, 0.25, 0.7], size = 220) {
-    const g = nid('jr');
     let tubes = '';
     INGREDIENTS.forEach((ing, i) => {
       const x = 38 + i * 38, top = 46, h = 104;
       const lv = levels[i];
-      const low = lv < 0.3;
-      tubes += `<rect x="${x}" y="${top}" width="26" height="${h}" rx="13" fill="#fdf8f4" stroke="${OUT}" stroke-width="2.4"/>`;
+      tubes += `<rect x="${x}" y="${top}" width="26" height="${h}" rx="13" fill="#fffdf9" stroke="${OUT}" stroke-width="2.6"/>`;
       const fh = (h - 8) * lv;
-      tubes += `<rect x="${x + 4}" y="${f(top + 4 + (h - 8 - fh))}" width="18" height="${f(fh)}" rx="9" fill="${ing.color}" stroke="${ing.lo}" stroke-width="1.6"/>`;
-      tubes += `<rect x="${x + 6}" y="${top + 8}" width="4" height="${h - 30}" rx="2" fill="#fff" opacity=".85"/>`;
-      if (low) tubes += `<circle cx="${x + 13}" cy="${top - 10}" r="8" fill="#f2667c" stroke="${OUT}" stroke-width="2"/><text x="${x + 13}" y="${top - 6}" font-family="Fredoka, sans-serif" font-weight="600" font-size="12" text-anchor="middle" fill="#fff">!</text>`;
+      if (fh > 1) tubes += `<rect x="${x + 4}" y="${f(top + 4 + (h - 8 - fh))}" width="18" height="${f(Math.max(fh, 9))}" rx="9" fill="${ing.color}" stroke="${OUT}" stroke-width="1.6"/>`;
+      if (lv < 0.3) tubes += `<circle cx="${x + 13}" cy="${top - 10}" r="8" fill="#f0675c" stroke="${OUT}" stroke-width="2.2"/><rect x="${x + 11.6}" y="${top - 15}" width="2.8" height="6" rx="1.4" fill="#fff"/><circle cx="${x + 13}" cy="${top - 5.6}" r="1.5" fill="#fff"/>`;
       tubes += `<g transform="translate(${x + 13} ${top + h + 22})">${ingIcon(ing.icon)}</g>`;
     });
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200" width="${size}" height="${f(size * 200 / 220)}"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe5d0"/><stop offset="1" stop-color="#ffd0b0"/></linearGradient></defs>
-      <ellipse cx="110" cy="192" rx="96" ry="6" fill="rgba(107,63,42,.16)"/>
-      <rect x="20" y="30" width="180" height="158" rx="28" fill="url(#${g})" stroke="${OUT}" stroke-width="2.8"/>
-      <rect x="30" y="40" width="160" height="120" rx="20" fill="#fff4ea" stroke="#efcdb4" stroke-width="2"/>
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200" width="${size}" height="${f(size * 200 / 220)}">
+      <rect x="20" y="30" width="180" height="160" rx="28" fill="#ffd8bf" ${SW}/>
+      <rect x="30" y="40" width="160" height="120" rx="20" fill="#fff4ea" stroke="${OUT}" stroke-width="2" opacity=".9"/>
       ${tubes}</svg>`;
   }
   function ingIcon(kind) {
     const st = `stroke="${OUT}" stroke-width="1.8" stroke-linejoin="round"`;
     switch (kind) {
-      case 'sack': return `<path d="M-8 -6 Q-10 8 -6 9 H6 Q10 8 8 -6 Q4 -9 0 -8 Q-4 -9 -8 -6Z" fill="#fffaf3" ${st}/><path d="M-6 -6 L-3 -10 M6 -6 L3 -10" stroke="${OUT}" stroke-width="1.6" stroke-linecap="round"/><circle cx="0" cy="2" r="2.4" fill="#f6c97f"/>`;
-      case 'cube': return `<path d="M-7 -3 L0 -7 L7 -3 V5 L0 9 L-7 5Z" fill="#ffd3e4" ${st}/><path d="M-7 -3 L0 1 L7 -3 M0 1 V9" fill="none" stroke="${OUT}" stroke-width="1.4"/>`;
-      case 'butter': return `<path d="M-9 -1 L-3 -6 H9 V3 L3 8 H-9Z" fill="#ffe48a" ${st}/><path d="M-9 -1 H3 V8 M3 -1 L9 -6" fill="none" stroke="${OUT}" stroke-width="1.4"/>`;
-      default: return `<path d="M-6 -4 L-3 -9 H3 L6 -4 V8 Q6 9 5 9 H-5 Q-6 9 -6 8Z" fill="#e3f1ff" ${st}/><path d="M-6 -1 H6" stroke="#9fd2f6" stroke-width="2"/>`;
+      case 'sack': return `<path d="M-8 -6 Q-10 8 -6 9 H6 Q10 8 8 -6 Q4 -9 0 -8 Q-4 -9 -8 -6Z" fill="#fffaf2" ${st}/><circle cx="0" cy="2" r="2.4" fill="#f5c895"/>`;
+      case 'cube': return `<path d="M-7 -3 L0 -7 L7 -3 V5 L0 9 L-7 5Z" fill="#ffc6db" ${st}/><path d="M-7 -3 L0 1 L7 -3 M0 1 V9" fill="none" stroke="${OUT}" stroke-width="1.4"/>`;
+      case 'butter': return `<path d="M-9 -1 L-3 -6 H9 V3 L3 8 H-9Z" fill="#ffe27a" ${st}/><path d="M-9 -1 H3 V8 M3 -1 L9 -6" fill="none" stroke="${OUT}" stroke-width="1.4"/>`;
+      default: return `<path d="M-6 -4 L-3 -9 H3 L6 -4 V8 Q6 9 5 9 H-5 Q-6 9 -6 8Z" fill="#cfe8ff" ${st}/><path d="M-6 -1 H6" stroke="#76b3dd" stroke-width="2"/>`;
     }
   }
 
   function mixingBowl(level = 0.7, size = 180) {
-    const g = nid('mb'), dg = nid('md');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" width="${size}" height="${f(size * 140 / 180)}"><defs>
-      <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9e9ff"/><stop offset="1" stop-color="#8fc4ec"/></linearGradient>
-      <radialGradient id="${dg}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff6e2"/><stop offset="1" stop-color="#efd3a2"/></radialGradient></defs>
-      <ellipse cx="90" cy="132" rx="60" ry="6" fill="rgba(107,63,42,.16)"/>
-      <path d="M128 18 L104 64" stroke="${OUT}" stroke-width="10" stroke-linecap="round"/><path d="M128 18 L104 64" stroke="#e8b47e" stroke-width="5.4" stroke-linecap="round"/>
-      ${level > 0 ? `<path d="M22 56 Q90 ${f(36 - level * 10)} 158 56 Q156 62 150 64 Q90 52 30 64 Q24 62 22 56Z" fill="url(#${dg})" stroke="${OUT}" stroke-width="2.4"/>
-      <path d="M58 52 q8 -8 18 -2 q8 -8 18 -1 q8 -6 16 1" fill="none" stroke="#e6c48e" stroke-width="2" stroke-linecap="round"/>` : `<ellipse cx="90" cy="58" rx="66" ry="7" fill="#7fb3db"/>`}
-      <path d="M16 56 H164 Q160 120 106 126 H74 Q20 120 16 56Z" fill="url(#${g})" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M14 56 H166" stroke="${OUT}" stroke-width="2.8" stroke-linecap="round"/>
-      <path d="M30 72 Q36 100 60 112" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
-      <path d="M60 88 H120" stroke="#ffd3dc" stroke-width="6" stroke-linecap="round" opacity=".9"/>
-      <circle cx="74" cy="88" r="3" fill="#fff"/><circle cx="90" cy="88" r="3" fill="#fff"/><circle cx="106" cy="88" r="3" fill="#fff"/>
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" width="${size}" height="${f(size * 140 / 180)}">
+      <path d="M128 18 L104 64" stroke="${OUT}" stroke-width="10" stroke-linecap="round"/><path d="M128 18 L104 64" stroke="#f0b47e" stroke-width="5" stroke-linecap="round"/>
+      ${level > 0 ? `<path d="M22 56 Q90 ${f(36 - level * 10)} 158 56 Q156 62 150 64 Q90 52 30 64 Q24 62 22 56Z" fill="#fdeed6" stroke="${OUT}" stroke-width="2.6"/>
+        ${[50, 72, 94, 116].map((x) => dot(x, 52 - level * 4, 2.2, '#ebcfa3')).join('')}` : `<ellipse cx="90" cy="58" rx="66" ry="7" fill="#7fb7e0"/>`}
+      <path d="M16 56 H164 Q160 120 106 126 H74 Q20 120 16 56Z" fill="#a9d8f7" ${SW}/>
+      <path d="M14 56 H166" stroke="${OUT}" stroke-width="3" stroke-linecap="round"/>
+      ${[66, 82, 98, 114].map((x) => dot(x, 88, 3.2, '#fffaf2')).join('')}
     </svg>`;
   }
 
   function pipingBag(colorKey, size = 90) {
-    const c = ICING[colorKey], g = nid('pb');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 120" width="${size}" height="${f(size * 120 / 90)}"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c[0]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs>
-      <path d="M20 22 Q45 10 70 22 L50 96 Q45 102 40 96 Z" fill="url(#${g})" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M20 22 Q45 34 70 22 Q66 12 45 12 Q24 12 20 22Z" fill="#fffaf3" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>
-      <path d="M30 32 L42 82" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".65"/>
-      <path d="M40 94 L45 110 L50 94Z" fill="#c6d0dc" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>
+    const c = ICING[colorKey];
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 120" width="${size}" height="${f(size * 120 / 90)}">
+      <path d="M20 22 Q45 10 70 22 L50 96 Q45 102 40 96 Z" fill="${c[0]}" ${SW}/>
+      <path d="M20 22 Q45 34 70 22 Q66 12 45 12 Q24 12 20 22Z" fill="#fffaf2" ${SW}/>
+      <path d="M40 94 L45 110 L50 94Z" fill="#c9d3de" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>
     </svg>`;
   }
 
   function plate(size = 180) {
-    const g = nid('pl');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="${size}" height="${f(size * 120 / 180)}"><defs><radialGradient id="${g}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f4e6f8"/></radialGradient></defs>
-      <ellipse cx="90" cy="108" rx="58" ry="7" fill="rgba(107,63,42,.16)"/>
-      <path d="M70 84 L62 104 H118 L110 84Z" fill="#c4aef3" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-      <ellipse cx="90" cy="70" rx="84" ry="26" fill="#c4aef3" stroke="${OUT}" stroke-width="2.8"/>
-      <ellipse cx="90" cy="64" rx="76" ry="20" fill="url(#${g})" stroke="${OUT}" stroke-width="2.2"/>
-      <ellipse cx="90" cy="64" rx="62" ry="14" fill="none" stroke="#e7d9ef" stroke-width="2" stroke-dasharray="3 5"/>
-      <path d="M30 58 Q46 50 66 48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="${size}" height="${f(size * 120 / 180)}">
+      <path d="M70 84 L62 104 H118 L110 84Z" fill="#cdb8f5" ${SW}/>
+      <ellipse cx="90" cy="70" rx="84" ry="26" fill="#cdb8f5" ${SW}/>
+      <ellipse cx="90" cy="64" rx="76" ry="20" fill="#fffaf2" stroke="${OUT}" stroke-width="2.4"/>
+      <ellipse cx="90" cy="64" rx="62" ry="14" fill="none" stroke="#e6d9f3" stroke-width="2" stroke-dasharray="3 5"/>
     </svg>`;
   }
   // stand-in for the baker until her final design is chosen: a chef-hat badge
   function bakerBadge(size = 120) {
-    const g = nid('bb');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}"><defs><radialGradient id="${g}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ffd3dc"/><stop offset="1" stop-color="#f6a9b9"/></radialGradient></defs>
-      <circle cx="60" cy="64" r="50" fill="rgba(107,63,42,.16)"/>
-      <circle cx="60" cy="60" r="50" fill="url(#${g})" stroke="${OUT}" stroke-width="3"/>
-      <circle cx="60" cy="60" r="41" fill="none" stroke="#fffaf3" stroke-width="2.4" stroke-dasharray="4 6" stroke-linecap="round"/>
-      <path d="M36 66 C24 62 26 40 42 42 C44 26 66 22 70 36 C84 28 98 46 84 64 Z" fill="#fffdf9" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M36 64 C50 60 70 60 85 64 L84 78 C70 74 50 74 37 78 Z" fill="#fff" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M39 70 C52 67 70 67 82 70" fill="none" stroke="#f2667c" stroke-width="3" stroke-linecap="round"/>
-      <path d="M50 44 q2 -8 9 -9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}">
+      <circle cx="60" cy="60" r="50" fill="#f6a9b9" ${SW}/>
+      <circle cx="60" cy="60" r="41" fill="none" stroke="#fffaf2" stroke-width="2.4" stroke-dasharray="4 6" stroke-linecap="round"/>
+      <path d="M36 66 C24 62 26 40 42 42 C44 26 66 22 70 36 C84 28 98 46 84 64 Z" fill="#fffdf9" ${SW}/>
+      <path d="M36 64 C50 60 70 60 85 64 L84 78 C70 74 50 74 37 78 Z" fill="#fffdf9" ${SW}/>
+      <path d="M39 70 C52 67 70 67 82 70" fill="none" stroke="#f0675c" stroke-width="3" stroke-linecap="round"/>
       <g transform="translate(60 94) scale(.2)">${innerCookie('heart', 'vanilla')}</g>
     </svg>`;
   }

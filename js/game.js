@@ -28,25 +28,25 @@
   // Which icing turns which plain cookie into which design.
   const DECOR = {
     scallop: { pink: 'pinkScallop', white: 'sprinkleRound' },
+    round: { lemon: 'lemonDots', cocoa: 'chocStripe', lavender: 'lavenderSwirl' },
     heart: { cherry: 'sweetheart', pink: 'sprinkleHeart' },
     teddy: { white: 'honeyTeddy', cocoa: 'cocoaTeddy' },
     star: { lemon: 'twinkleStar' },
     flower: { mint: 'mintFlower' },
-    round: { lavender: 'lavenderSwirl' },
     biscuit: { cocoa: 'chocoBiscuit' },
   };
-  const SHAPE_NAME = { scallop: 'wavy round', heart: 'heart', teddy: 'teddy', star: 'star', flower: 'daisy', round: 'round', biscuit: 'biscuit' };
+  const SHAPE_NAME = { scallop: 'wavy round', heart: 'heart', teddy: 'teddy', star: 'star', flower: 'daisy', round: 'stamp biscuit', biscuit: 'biscuit' };
   const DAYS = [
     { name: 'Day 1', blurb: 'Hearts and wavy rounds', intro: 'Opening day! Bake plain hearts and wavy rounds and pack them into the boxes.',
       time: 120, shapes: ['heart', 'scallop'], designs: [], ovens: 2, bake: 5, window: 5, drain: 0.7, deco: 0, maxNeed: 2, goals: [700, 1100, 1500] },
     { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Put a plain cookie on the plate, then tap an icing bag.',
       time: 130, shapes: ['heart', 'scallop', 'teddy'], designs: ['sweetheart', 'pinkScallop', 'honeyTeddy'], ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [900, 1400, 1900] },
-    { name: 'Day 3', blurb: 'Twinkle stars', intro: 'New: star cookies, lemon icing and the Sprinkle Party. Boxes can want three now.',
-      time: 140, shapes: ['heart', 'scallop', 'teddy', 'star'], designs: ['sweetheart', 'pinkScallop', 'honeyTeddy', 'twinkleStar', 'sprinkleRound'], ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1100, 1700, 2300] },
-    { name: 'Day 4', blurb: 'Daisies and swirls', intro: 'New: daisies, round cookies and a third oven. It is getting busy!',
-      time: 150, shapes: ['heart', 'scallop', 'teddy', 'star', 'flower', 'round'], designs: ['sweetheart', 'sprinkleHeart', 'pinkScallop', 'honeyTeddy', 'twinkleStar', 'sprinkleRound', 'mintFlower', 'lavenderSwirl'], ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1300, 2000, 2700] },
-    { name: 'Day 5', blurb: 'The big rush', intro: 'New: biscuits and chocolate icing. Every cookie is on the menu. Good luck!',
-      time: 160, shapes: ['heart', 'scallop', 'teddy', 'star', 'flower', 'round', 'biscuit'], designs: Object.values(DECOR).flatMap((d) => Object.values(d)), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1500, 2300, 3100] },
+    { name: 'Day 3', blurb: 'Stars and stamps', intro: 'New: star cookies, stamp biscuits, lemon icing and the Sprinkle Party. Boxes can want three now.',
+      time: 140, shapes: ['heart', 'scallop', 'teddy', 'star', 'round'], designs: ['sweetheart', 'pinkScallop', 'honeyTeddy', 'twinkleStar', 'sprinkleRound', 'lemonDots'], ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1100, 1700, 2300] },
+    { name: 'Day 4', blurb: 'Daisies and chocolate', intro: 'New: daisies, chocolate icing and a third oven. It is getting busy!',
+      time: 150, shapes: ['heart', 'scallop', 'teddy', 'star', 'round', 'flower'], designs: ['sweetheart', 'sprinkleHeart', 'pinkScallop', 'honeyTeddy', 'twinkleStar', 'sprinkleRound', 'lemonDots', 'mintFlower', 'chocStripe'], ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1300, 2000, 2700] },
+    { name: 'Day 5', blurb: 'The big rush', intro: 'New: biscuits and lavender icing. Every cookie is on the menu. Good luck!',
+      time: 160, shapes: ['heart', 'scallop', 'teddy', 'star', 'round', 'flower', 'biscuit'], designs: Object.values(DECOR).flatMap((d) => Object.values(d)), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1500, 2300, 3100] },
   ];
   const USE = [0.2, 0.15, 0.25, 0.17]; // flour, sugar, butter, milk used by one bowl of dough
   const SCOOPS = 3;
@@ -205,9 +205,9 @@
 
     renderAll();
   }
-  const pauseIcon = () => `<svg width="26" height="26" viewBox="0 0 26 26"><rect x="5" y="4" width="6" height="18" rx="2.5" fill="#6b3f2a"/><rect x="15" y="4" width="6" height="18" rx="2.5" fill="#6b3f2a"/></svg>`;
-  const noteIcon = () => `<svg width="28" height="28" viewBox="0 0 28 28"><path d="M10 20 V6 L22 3 V17" fill="none" stroke="#6b3f2a" stroke-width="3" stroke-linejoin="round"/><ellipse cx="7" cy="20.5" rx="4.5" ry="3.6" fill="#e0577a" stroke="#6b3f2a" stroke-width="2"/><ellipse cx="19" cy="17.5" rx="4.5" ry="3.6" fill="#e0577a" stroke="#6b3f2a" stroke-width="2"/></svg>`;
-  const soundIcon = (on) => `<svg width="30" height="28" viewBox="0 0 30 28"><path d="M4 10 H9 L16 4 V24 L9 18 H4Z" fill="#ffd3dc" stroke="#6b3f2a" stroke-width="2.5" stroke-linejoin="round"/>${on ? '<path d="M20 9 Q24 14 20 19 M23 6 Q29 14 23 22" fill="none" stroke="#6b3f2a" stroke-width="2.5" stroke-linecap="round"/>' : '<path d="M20 10 L27 18 M27 10 L20 18" stroke="#6b3f2a" stroke-width="2.5" stroke-linecap="round"/>'}</svg>`;
+  const pauseIcon = () => `<svg width="26" height="26" viewBox="0 0 26 26"><rect x="5" y="4" width="6" height="18" rx="2.5" fill="#9a4a32"/><rect x="15" y="4" width="6" height="18" rx="2.5" fill="#9a4a32"/></svg>`;
+  const noteIcon = () => `<svg width="28" height="28" viewBox="0 0 28 28"><path d="M10 20 V6 L22 3 V17" fill="none" stroke="#9a4a32" stroke-width="3" stroke-linejoin="round"/><ellipse cx="7" cy="20.5" rx="4.5" ry="3.6" fill="#e0577a" stroke="#9a4a32" stroke-width="2"/><ellipse cx="19" cy="17.5" rx="4.5" ry="3.6" fill="#e0577a" stroke="#9a4a32" stroke-width="2"/></svg>`;
+  const soundIcon = (on) => `<svg width="30" height="28" viewBox="0 0 30 28"><path d="M4 10 H9 L16 4 V24 L9 18 H4Z" fill="#ffd3dc" stroke="#9a4a32" stroke-width="2.5" stroke-linejoin="round"/>${on ? '<path d="M20 9 Q24 14 20 19 M23 6 Q29 14 23 22" fill="none" stroke="#9a4a32" stroke-width="2.5" stroke-linecap="round"/>' : '<path d="M20 10 L27 18 M27 10 L20 18" stroke="#9a4a32" stroke-width="2.5" stroke-linecap="round"/>'}</svg>`;
   function musicButtons(parent, x, y) {
     const m = el(parent, 'btn icon-btn' + (Music.on ? '' : ' off'), x, y, noteIcon());
     m.title = 'Music on/off';
@@ -271,6 +271,8 @@
       const key = o.state === 'empty' ? 'e' : o.state + ':' + o.shape;
       if (force || v.key !== key) {
         v.key = key;
+        const base = v.d.querySelector('img');
+        base.src = o.state === 'empty' ? url('oven', () => Art.oven('empty', 260)) : url(`oven:${o.state === 'burnt' ? 'burnt' : 'lit'}`, () => Art.oven(o.state === 'burnt' ? 'burntlit' : 'lit', 260));
         if (o.state === 'empty') v.win.innerHTML = '';
         else {
           v.win.innerHTML = `<div style="position:relative;width:70px;height:70px">` +
@@ -298,7 +300,7 @@
   function renderTop() {
     const t = Math.max(0, Math.ceil(S.time));
     const m = Math.floor(t / 60), s = t % 60;
-    $.clock.innerHTML = `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="18" r="13" fill="#fffaf3" stroke="#6b3f2a" stroke-width="3"/><path d="M17 11 V18 L22 21" fill="none" stroke="#e0577a" stroke-width="3" stroke-linecap="round"/><rect x="13" y="1.5" width="8" height="5" rx="2" fill="#6b3f2a"/></svg><span>${m}:${String(s).padStart(2, '0')}</span>`;
+    $.clock.innerHTML = `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="18" r="13" fill="#fffaf3" stroke="#9a4a32" stroke-width="3"/><path d="M17 11 V18 L22 21" fill="none" stroke="#e0577a" stroke-width="3" stroke-linecap="round"/><rect x="13" y="1.5" width="8" height="5" rx="2" fill="#9a4a32"/></svg><span>${m}:${String(s).padStart(2, '0')}</span>`;
     $.clock.style.color = t <= 15 ? '#e0577a' : '';
     $.scoreP.textContent = `${total()} pts`;
     const g = S.day.goals;
@@ -340,7 +342,7 @@
   }
 
   // ------------------------------------------------------------ effects
-  function floatText(x, y, text, color = '#6b3f2a') {
+  function floatText(x, y, text, color = '#9a4a32') {
     const d = el(ui, 'float', x, y, text);
     d.style.color = color;
     d.style.transform = 'translateX(-50%)';
@@ -695,7 +697,7 @@
       <div class="deco-cookie" style="left:60px;top:40px;transform:rotate(-12deg)">${img('d:sweetheart', () => Art.design('sweetheart', 120), 120)}</div>
       <div class="deco-cookie" style="left:1080px;top:150px;transform:rotate(10deg)">${img('d:twinkleStar', () => Art.design('twinkleStar', 120), 110)}</div>
       <div class="deco-cookie" style="left:90px;top:200px;transform:rotate(8deg)">${img('d:honeyTeddy', () => Art.design('honeyTeddy', 120), 96)}</div>
-      <h1>Hazel's <span>Cookie Rush</span></h1>
+      <h1>Cookie <span>Rush</span></h1>
       <div class="tagline">Mix, bake, decorate and pack the orders before closing time!</div>
       <div class="days">${dayCards}</div>
       <div class="steps">${steps}</div>
@@ -720,7 +722,7 @@
     const d = S.day;
     showScreen(`<div class="veil"><div class="panel" style="width:640px">
       <h2>${d.name}</h2>
-      <p style="font-size:24px;color:#6b3f2a">${d.intro}</p>
+      <p style="font-size:24px;color:#9a4a32">${d.intro}</p>
       <p>You have ${Math.floor(d.time / 60)}:${String(d.time % 60).padStart(2, '0')} until closing. Stars at ${d.goals.join(', ')} points.</p>
       <div class="row"><div class="btn pink" id="go" style="font-size:30px;padding:10px 40px">Open the shop!</div></div>
     </div></div>`);

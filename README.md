@@ -1,4 +1,4 @@
-# Hazel's Cookie Rush
+# Cookie Rush (working title)
 
 A cosy cookie-bakery rush game for the browser. Mix the dough, fill the shaped tins, bake them (take them out in the green before they burn), decorate on the icing plate, then pack the order boxes before closing time.
 
