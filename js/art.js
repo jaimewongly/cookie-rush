@@ -725,8 +725,13 @@ const Art = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 160" width="${width}" height="160">${s}</svg>`;
   }
 
+  function specOf(spec) {
+    if (typeof spec === 'string') return DESIGNS[spec] || { shape: spec };
+    if (spec.design) return DESIGNS[spec.design];
+    return { shape: spec.shape };
+  }
   function orderBox(key, have = 1, need = 3, size = 190) {
-    const D = DESIGNS[key];
+    const D = specOf(key);
     const bx = nid('bx'), st = nid('st');
     let pips = '';
     for (let i = 0; i < need; i++) {
@@ -812,8 +817,8 @@ const Art = (() => {
       <radialGradient id="${dg}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff6e2"/><stop offset="1" stop-color="#efd3a2"/></radialGradient></defs>
       <ellipse cx="90" cy="132" rx="60" ry="6" fill="rgba(107,63,42,.16)"/>
       <path d="M128 18 L104 64" stroke="${OUT}" stroke-width="10" stroke-linecap="round"/><path d="M128 18 L104 64" stroke="#e8b47e" stroke-width="5.4" stroke-linecap="round"/>
-      <path d="M22 56 Q90 ${f(36 - level * 10)} 158 56 Q156 62 150 64 Q90 52 30 64 Q24 62 22 56Z" fill="url(#${dg})" stroke="${OUT}" stroke-width="2.4"/>
-      <path d="M58 52 q8 -8 18 -2 q8 -8 18 -1 q8 -6 16 1" fill="none" stroke="#e6c48e" stroke-width="2" stroke-linecap="round"/>
+      ${level > 0 ? `<path d="M22 56 Q90 ${f(36 - level * 10)} 158 56 Q156 62 150 64 Q90 52 30 64 Q24 62 22 56Z" fill="url(#${dg})" stroke="${OUT}" stroke-width="2.4"/>
+      <path d="M58 52 q8 -8 18 -2 q8 -8 18 -1 q8 -6 16 1" fill="none" stroke="#e6c48e" stroke-width="2" stroke-linecap="round"/>` : `<ellipse cx="90" cy="58" rx="66" ry="7" fill="#7fb3db"/>`}
       <path d="M16 56 H164 Q160 120 106 126 H74 Q20 120 16 56Z" fill="url(#${g})" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>
       <path d="M14 56 H166" stroke="${OUT}" stroke-width="2.8" stroke-linecap="round"/>
       <path d="M30 72 Q36 100 60 112" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
@@ -832,6 +837,32 @@ const Art = (() => {
     </svg>`;
   }
 
-  return { cookie, design, DESIGNS, SHAPES, ICING, hazel, oven, tin, shelf, orderBox, wasteBin, ingredientJar, mixingBowl, pipingBag, INGREDIENTS };
+  function plate(size = 180) {
+    const g = nid('pl');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="${size}" height="${f(size * 120 / 180)}"><defs><radialGradient id="${g}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f4e6f8"/></radialGradient></defs>
+      <ellipse cx="90" cy="108" rx="58" ry="7" fill="rgba(107,63,42,.16)"/>
+      <path d="M70 84 L62 104 H118 L110 84Z" fill="#c4aef3" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
+      <ellipse cx="90" cy="70" rx="84" ry="26" fill="#c4aef3" stroke="${OUT}" stroke-width="2.8"/>
+      <ellipse cx="90" cy="64" rx="76" ry="20" fill="url(#${g})" stroke="${OUT}" stroke-width="2.2"/>
+      <ellipse cx="90" cy="64" rx="62" ry="14" fill="none" stroke="#e7d9ef" stroke-width="2" stroke-dasharray="3 5"/>
+      <path d="M30 58 Q46 50 66 48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+    </svg>`;
+  }
+  // stand-in for the baker until her final design is chosen: a chef-hat badge
+  function bakerBadge(size = 120) {
+    const g = nid('bb');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}"><defs><radialGradient id="${g}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ffd3dc"/><stop offset="1" stop-color="#f6a9b9"/></radialGradient></defs>
+      <circle cx="60" cy="64" r="50" fill="rgba(107,63,42,.16)"/>
+      <circle cx="60" cy="60" r="50" fill="url(#${g})" stroke="${OUT}" stroke-width="3"/>
+      <circle cx="60" cy="60" r="41" fill="none" stroke="#fffaf3" stroke-width="2.4" stroke-dasharray="4 6" stroke-linecap="round"/>
+      <path d="M36 66 C24 62 26 40 42 42 C44 26 66 22 70 36 C84 28 98 46 84 64 Z" fill="#fffdf9" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M36 64 C50 60 70 60 85 64 L84 78 C70 74 50 74 37 78 Z" fill="#fff" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M39 70 C52 67 70 67 82 70" fill="none" stroke="#f2667c" stroke-width="3" stroke-linecap="round"/>
+      <path d="M50 44 q2 -8 9 -9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <g transform="translate(60 94) scale(.2)">${innerCookie('heart', 'vanilla')}</g>
+    </svg>`;
+  }
+
+  return { plate, bakerBadge, specOf, cookie, design, DESIGNS, SHAPES, ICING, hazel, oven, tin, shelf, orderBox, wasteBin, ingredientJar, mixingBowl, pipingBag, INGREDIENTS };
 })();
 if (typeof module !== 'undefined') module.exports = Art;
