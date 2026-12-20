@@ -316,6 +316,7 @@
     else if (o.some((v) => v.state === 'baked')) t = ['baked', 'Ding! Tap the glowing oven to take them out.'];
     else if (o.some((v) => v.state === 'burnt')) t = ['burnt', 'Oh no! Tap the smoky oven to clear it.'];
     else if (S.plate && !S.plate.design && Object.keys($.bags).length) t = ['ice', 'Tap a glowing icing bag to decorate.'];
+    else if (S.plate && S.plate.design && S.piping <= 0) t = ['plateBox', 'Pretty! Tap it to send it to its box.'];
     else if (cookies.some((c) => S.boxes.some((b) => b && !b.leaving && b.want.shape === c.shape && (b.want.design || null) === (c.design || null)))) t = ['pack2', 'Tap a cookie to send it to its box.'];
     else if (anyRaw && o.some((v) => v.state === 'empty')) t = ['toOven2', 'Tap a dough tin to pop it in the oven.'];
     else if (S.bowl.scoops > 0 && d.shapes.some((s) => S.tins[s] === 'empty')) t = ['fill', 'Tap a tin that matches a box to fill it.'];
@@ -448,7 +449,7 @@
   }
   function decorate(c) {
     if (S.piping > 0) return;
-    if (!S.plate) { Sfx.nope(); toast('Put a plain cookie on the plate first'); anim($.plate, 'shake'); return; }
+    if (!S.plate) { Sfx.nope(); toast('Tap a plain cookie to put it on the plate first'); anim($.bags[c], 'shake'); anim($.plate, 'shake'); return; }
     if (S.plate.design) { Sfx.nope(); toast('That one is already decorated!'); return; }
     const design = (DECOR[S.plate.shape] || {})[c];
     if (!design || !S.day.designs.includes(design)) {
@@ -561,6 +562,9 @@
     if (bi >= 0) { fly(cookieImg(c, 90), src, $.boxes[bi]); drop(h, `box:${bi}`); return; }
     const icable = !c.design && Object.keys($.bags).length && S.day.designs.some((k) => k.endsWith('-' + c.shape));
     if (h.from === 'slot' && icable && !S.plate && S.piping <= 0) { fly(cookieImg(c, 90), src, $.plate); drop(h, 'plate'); return; }
+    // nothing wants the plate cookie yet: it goes back on the shelf
+    const free = h.from === 'plate' ? S.slots.indexOf(null) : -1;
+    if (free >= 0) { fly(cookieImg(c, 90), src, $.slots[free]); drop(h, `slot:${free}`); return; }
     Sfx.nope(); anim(src, 'shake');
   }
 
