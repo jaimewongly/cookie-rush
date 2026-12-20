@@ -400,6 +400,15 @@ const Art = (() => {
   }
   // the teddy's icing: one smooth flat shape that follows his silhouette with an even dough rim
   const TEDDY_COAT = 3;
+  // A snug, even icing coat: strokes are centred on the path, so clipping the cookie's own
+  // outline and stroking it gives an inset that is exactly even everywhere, even in the armpits.
+  function coat(shape, fill, edge, dough, rim = 3.6, edgeW = 2.2, region = '', inner = '') {
+    const p = shapePath(shape), id = nid('ct');
+    return `<clipPath id="${id}"><path d="${p}"/></clipPath><g clip-path="url(#${id})"><g ${region}>` +
+      `<path d="${p}" fill="${fill}"/>${inner}<path d="${p}" fill="none" stroke="${edge}" stroke-width="${2 * (rim + edgeW)}"/>` +
+      `<path d="${p}" fill="none" stroke="${dough}" stroke-width="${2 * rim}"/></g></g>`;
+  }
+  const outline = (shape) => `<path d="${shapePath(shape)}" fill="none" stroke="${OUT}" stroke-width="3.4" stroke-linejoin="round"/>`;
   // a round tummy patch for the teddy
   const tummy = (fill, edge) => `<ellipse cx="0" cy="14" rx="17" ry="15.5" fill="${fill}" stroke="${edge}" stroke-width="2.2"/>`;
   function finishBody(finish, shape, d) {
@@ -408,10 +417,9 @@ const Art = (() => {
     switch (finish) {
       case 'sprinkle':
         if (face) {
-          // a white tummy patch full of sprinkles; the face stays on the bare dough
-          const id = nid('tm');
-          return teddyFace(d.dot, d.dot) + tummy(ICING.white[0], ICING.white[1]) +
-            `<clipPath id="${id}"><ellipse cx="0" cy="14" rx="14.5" ry="13"/></clipPath><g clip-path="url(#${id})">${evenSprinkles(shape, 0, 31, 7, SPRINKLES, (x, y) => y > 0)}</g>`;
+          // white icing over the whole bear, sprinkles everywhere except his face
+          return coat(shape, ICING.white[0], ICING.white[1], d.fill) + outline(shape) +
+            evenSprinkles(shape, 6, 31, 8.5, SPRINKLES, (x, y) => y > -3 || Math.abs(x) > 22 && y > -34) + teddyFace('#6a3a24', '#6a3a24');
         }
         return icing(shape, 6, 'white') + evenSprinkles(shape, 9.5, shape.length * 7, 10.5, SPRINKLES);
       case 'chocDip': {
@@ -429,16 +437,21 @@ const Art = (() => {
         let stripes = '';
         for (let x = -48; x <= 48; x += 11) stripes += `<rect x="${x - 2.4}" y="-60" width="4.8" height="120" fill="#ffadc9"/>`;
         if (face) {
-          // stripes on the body only, so his face reads clearly on plain chocolate
+          // a pink head with his face, a chocolate body with pink stripes
           const id = nid('tb');
-          return icing(shape, inset, 'cocoa') + `<clipPath id="${id}"><rect x="-60" y="-1" width="120" height="70"/></clipPath><g clip-path="url(#${id})">${clipTo(shape, inset + 1, stripes)}</g>` + teddyFace('#fffaf2', '#fffaf2');
+          const head = `clip-path="url(#${id}h)"`, body = `clip-path="url(#${id}b)"`;
+          return `<clipPath id="${id}h"><path d="M-60 -60 H60 V-4 Q0 4 -60 -4Z"/></clipPath><clipPath id="${id}b"><path d="M-60 60 H60 V-4 Q0 4 -60 -4Z"/></clipPath>` +
+            coat(shape, ICING.cocoa[0], ICING.cocoa[1], d.fill, 3.6, 2.2, body, stripes) +
+            coat(shape, LACE[0], LACE[2], d.fill, 3.6, 2.2, head) +
+            `<g clip-path="url(#${id}c)"><clipPath id="${id}c"><path d="${shapePath(shape, 4)}"/></clipPath><path d="M-60 -4 Q0 4 60 -4" fill="none" stroke="${LACE[2]}" stroke-width="2.2"/></g>` +
+            outline(shape) + teddyFace('#a33d62', '#a33d62');
         }
         return icing(shape, inset, 'cocoa') + clipTo(shape, inset + 1, stripes);
       }
       case 'pinkLace':
         // all pink with a darker pink outline: no dots
-        return `<path d="${shapePath(shape, inset)}" fill="${LACE[0]}" stroke="${LACE[2]}" stroke-width="2.4" stroke-linejoin="round"/>` +
-          (face ? teddyFace('#a33d62', '#a33d62') : '');
+        if (face) return coat(shape, LACE[0], LACE[2], d.fill) + outline(shape) + teddyFace('#a33d62', '#a33d62');
+        return `<path d="${shapePath(shape, inset)}" fill="${LACE[0]}" stroke="${LACE[2]}" stroke-width="2.4" stroke-linejoin="round"/>`;
     }
     return '';
   }
@@ -805,10 +818,9 @@ const Art = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" width="${size}" height="${f(size * 140 / 180)}">
       <path d="M128 18 L104 64" stroke="${OUT}" stroke-width="10" stroke-linecap="round"/><path d="M128 18 L104 64" stroke="#f0b47e" stroke-width="5" stroke-linecap="round"/>
       ${level > 0 ? `<path d="M22 56 Q90 ${f(36 - level * 10)} 158 56 Q156 62 150 64 Q90 52 30 64 Q24 62 22 56Z" fill="#fdeed6" stroke="${OUT}" stroke-width="2.6"/>
-        ${[50, 72, 94, 116].map((x) => dot(x, 52 - level * 4, 2.2, '#ebcfa3')).join('')}` : `<ellipse cx="90" cy="58" rx="66" ry="7" fill="#7fb7e0"/>`}
+` : `<ellipse cx="90" cy="58" rx="66" ry="7" fill="#7fb7e0"/>`}
       <path d="M16 56 H164 Q160 120 106 126 H74 Q20 120 16 56Z" fill="#a9d8f7" ${SW}/>
       <path d="M14 56 H166" stroke="${OUT}" stroke-width="3" stroke-linecap="round"/>
-      ${[66, 82, 98, 114].map((x) => dot(x, 88, 3.2, '#fffaf2')).join('')}
     </svg>`;
   }
 
