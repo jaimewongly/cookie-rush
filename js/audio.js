@@ -4,12 +4,20 @@ const Sfx = {
   ctx: null,
   muted: localStorage.getItem('cookierush.muted') === '1',
   wake() {
+    if (this.ctx && (this.ctx.__stale || this.ctx.state === 'closed' || this.ctx.state === 'interrupted')) {
+      var replay = !!Music.timer;
+      if (replay) { clearInterval(Music.timer); Music.timer = null; }
+      Music.out = null;
+      try { this.ctx.close().catch(() => {}); } catch (e) { /* ignore */ }
+      this.ctx = null; this._bus = null;
+    }
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    if (replay) Music.start();
   },
 
   // Everything plays through one master volume, a gentle compressor so fanfares never get harsh,
@@ -88,6 +96,12 @@ const Sfx = {
     this.tone(1568, 0.5, { type: 'sine', vol: 0.06, delay: 0.5 });
   },
 };
+
+// Phones pause (or "interrupt") audio when you leave the page, and sometimes it never comes back.
+// So the context is marked stale when the page is hidden, and the next tap or key press resumes it,
+// or builds a fresh one (with its master volume and the rest) if it is stale, interrupted or closed.
+document.addEventListener('visibilitychange', () => { if (document.hidden && Sfx.ctx) Sfx.ctx.__stale = true; });
+['pointerdown', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, () => Sfx.wake(), { capture: true, passive: true }));
 
 // Background music: an original, bouncy music-box tune with a plucky bass.
 const Music = {
