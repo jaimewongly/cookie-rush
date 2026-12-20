@@ -11,6 +11,27 @@ const Sfx = {
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   },
+
+  // Everything plays through one master volume, a gentle compressor so fanfares never get harsh,
+  // and a safety limiter for the peaks: the loudness standard shared by all the games
+  // (hub notes: volume-standard.md).
+  volume: 0.4576,
+  bus() {
+    if (!this._bus) {
+      const c = this.ctx;
+      const comp = c.createDynamicsCompressor();
+      comp.threshold.value = -30; comp.knee.value = 12; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.2;
+      const lim = c.createDynamicsCompressor();
+      lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20;
+      lim.attack.value = 0.001; lim.release.value = 0.1;
+      this._bus = c.createGain();
+      this._bus.gain.value = this.volume;
+      this._bus.connect(comp).connect(lim).connect(c.destination);
+    }
+    return this._bus;
+  },
+
   setMuted(m) { this.muted = m; localStorage.setItem('cookierush.muted', m ? '1' : '0'); },
   tone(freq, dur, { type = 'sine', vol = 0.12, delay = 0, slideTo = null } = {}) {
     if (this.muted) return;
@@ -25,7 +46,7 @@ const Sfx = {
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.bus());
     osc.start(t);
     osc.stop(t + dur + 0.02);
   },
@@ -44,7 +65,7 @@ const Sfx = {
     filt.type = 'bandpass'; filt.frequency.value = freq;
     const gain = this.ctx.createGain();
     gain.gain.value = vol;
-    src.connect(filt).connect(gain).connect(this.ctx.destination);
+    src.connect(filt).connect(gain).connect(this.bus());
     src.start(t);
   },
   pick() { this.tone(740, 0.06, { type: 'triangle', vol: 0.06 }); },
@@ -54,7 +75,7 @@ const Sfx = {
   whisk() { for (let i = 0; i < 6; i++) this.noise(0.07, 0.04, i * 0.18, 1400 + (i % 2) * 600); },
   pour() { this.noise(0.5, 0.03, 0, 2600); this.tone(300, 0.4, { type: 'sine', vol: 0.03, slideTo: 600 }); },
   ovenIn() { this.tone(160, 0.15, { type: 'triangle', vol: 0.08 }); this.noise(0.1, 0.04, 0.05, 800); },
-  ding() { this.tone(1318, 0.5, { type: 'sine', vol: 0.08 }); this.tone(1760, 0.4, { type: 'sine', vol: 0.04, delay: 0.02 }); },
+  ding() { this.tone(1318, 0.5, { type: 'sine', vol: 0.06 }); this.tone(1760, 0.4, { type: 'sine', vol: 0.03, delay: 0.02 }); },
   sizzle() { this.noise(0.5, 0.035, 0, 5000); },
   pipe() { this.tone(500, 0.35, { type: 'sine', vol: 0.05, slideTo: 900 }); this.noise(0.3, 0.02, 0, 3000); },
   sparkle() { [1568, 2093, 2637].forEach((f, i) => this.tone(f, 0.15, { type: 'sine', vol: 0.04, delay: i * 0.05 })); },
@@ -77,6 +98,7 @@ const Music = {
   step: 0,
   next: 0,
   out: null,
+  level: 0.2, // music volume under the effects (loudness standard)
   setOn(v) {
     this.on = v;
     localStorage.setItem('cookierush.music', v ? '1' : '0');
@@ -92,12 +114,12 @@ const Music = {
       const warm = ctx.createBiquadFilter();
       warm.type = 'lowpass'; warm.frequency.value = 3600;
       this.out = ctx.createGain();
-      this.out.connect(warm).connect(ctx.destination);
+      this.out.connect(warm).connect(Sfx.bus());
     }
     const t = ctx.currentTime;
     this.out.gain.cancelScheduledValues(t);
     this.out.gain.setValueAtTime(0.0001, t);
-    this.out.gain.exponentialRampToValueAtTime(0.3, t + 1.2);
+    this.out.gain.exponentialRampToValueAtTime(this.level, t + 1.2);
     this.next = t + 0.1;
     this.timer = setInterval(() => this.tick(), 60);
   },
