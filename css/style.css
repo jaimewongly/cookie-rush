@@ -101,3 +101,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d6c4; fon
 @media (orientation: portrait) and (max-width: 760px) {
   #turn { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 14px 18px; background: #9a4a32; color: #fffaf3; font: 500 17px "Fredoka", sans-serif; align-items: center; justify-content: center; gap: 10px; }
 }
+
+/* a tapped tin or cookie flying to its oven, box or plate */
+.fly { position: absolute; z-index: 24; pointer-events: none; transition: transform .35s cubic-bezier(.3,.7,.4,1), opacity .35s ease-in; }

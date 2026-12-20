@@ -33,19 +33,18 @@
   const des = (shapes, fins) => shapes.flatMap((s) => fins.map((f) => `${f}-${s}`));
   const DAYS = [
     { name: 'Day 1', blurb: 'Wavy rounds and hearts', intro: 'Opening day! Bake plain wavy rounds and hearts and pack them into the boxes.',
-      time: 120, shapes: ['scallop', 'heart'], designs: [], ovens: 2, bake: 5, window: 6.5, drain: 0.7, deco: 0, maxNeed: 2, goals: [600, 1000, 1400] },
-    { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Put a plain cookie on the plate, then tap Pink Lace or Sprinkle Party.',
-      time: 130, shapes: ['scallop', 'heart', 'teddy'], designs: des(['scallop', 'heart', 'teddy'], ['pinkLace', 'sprinkle']), ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [900, 1400, 1900] },
+      time: 100, orders: 6, shapes: ['scallop', 'heart'], designs: [], ovens: 2, bake: 5, window: 6.5, drain: 0.7, deco: 0, maxNeed: 2, goals: [700, 1200, 1700] },
+    { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Tap a plain cookie to put it on the plate, then tap Pink Lace or Sprinkle Party.',
+      time: 130, orders: 8, shapes: ['scallop', 'heart', 'teddy'], designs: des(['scallop', 'heart', 'teddy'], ['pinkLace', 'sprinkle']), ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [1100, 1800, 2500] },
     { name: 'Day 3', blurb: 'Daisies and Choc-Dip', intro: 'New: daisy cookies and Choc-Dip. Boxes can want three now.',
-      time: 140, shapes: SHAPES4, designs: des(SHAPES4, ['pinkLace', 'sprinkle', 'chocDip']), ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1100, 1700, 2300] },
+      time: 140, orders: 9, shapes: SHAPES4, designs: des(SHAPES4, ['pinkLace', 'sprinkle', 'chocDip']), ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1400, 2300, 3200] },
     { name: 'Day 4', blurb: 'Choc Stripe', intro: 'New: Choc Stripe icing and a third oven. It is getting busy!',
-      time: 150, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1300, 2000, 2700] },
+      time: 150, orders: 10, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1600, 2600, 3600] },
     { name: 'Day 5', blurb: 'The big rush', intro: 'Every cookie is on the menu, and the ovens are faster. Good luck!',
-      time: 160, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1500, 2300, 3100] },
+      time: 160, orders: 12, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1900, 3100, 4400] },
   ];
-  const USE = [0.2, 0.15, 0.25, 0.17]; // flour, sugar, butter, milk used by one bowl of dough
   const SCOOPS = 3;
-  const PTS = { box: 200, deco: 100, plain: 50, waste: -40 };
+  const PTS = { box: 200, deco: 100, plain: 50, waste: -40, time: 5 }; // time: per second left when every order is done early
 
   // ------------------------------------------------------------ saved progress
   const Save = {
@@ -67,8 +66,7 @@
     oven: { x: 14, w: 196, ys: [186, 392, 598] },
     shelf: { x: 238, w: 680, ys: [168, 330], plank: 110, cols: 5, step: 136, first: 306 },
     bowl: { x: 232, y: 606, w: 184 },
-    jar: { x: 424, y: 578, w: 204 },
-    tins: { x: 648, y: 540, w: 76, step: 72, rowGap: 96 },
+    tins: { x: 462, y: 566, w: 96, step: 112, rowGap: 96 },
     plate: { x: 958, y: 186, w: 204 },
     bags: { x: 944, y: 318, w: 62, step: 78, rowGap: 88 },
     bin: { x: 1154, y: 610, w: 112 },
@@ -86,19 +84,19 @@
       dayIndex, day,
       time: day.time,
       playing: false, paused: false, over: false,
-      score: { box: 0, deco: 0, plain: 0, waste: 0 },
-      ing: [1, 1, 1, 1], refill: [0, 0, 0, 0],
+      score: { box: 0, deco: 0, plain: 0, waste: 0, time: 0 },
       bowl: { scoops: 0, mixing: 0 },
       tins: Object.fromEntries(day.shapes.map((s) => [s, 'empty'])),
       ovens: [0, 1, 2].map((i) => ({ on: i < day.ovens, shape: null, t: 0, state: 'empty', warned: false })),
       slots: Array(10).fill(null),
       plate: null, piping: 0,
-      boxes: [null, null, null],
+      boxes: [null, null, null], ordersLeft: day.orders,
       held: null,
       tipKey: '', lastTick: -1, mistakeTipped: false, mistakeShowing: 0,
     };
   }
-  const total = () => S.score.box * PTS.box + S.score.deco * PTS.deco + S.score.plain * PTS.plain + S.score.waste * PTS.waste;
+  const total = () => S.score.box * PTS.box + S.score.deco * PTS.deco + S.score.plain * PTS.plain + S.score.waste * PTS.waste + S.score.time * PTS.time;
+  const ordersToGo = () => S.ordersLeft + S.boxes.filter((b) => b && !b.leaving).length;
 
   // ------------------------------------------------------------ build the kitchen for a day
   const $ = {};
@@ -147,16 +145,6 @@
     $.bowlBadge = el(ui, 'badge ok', L.bowl.x + 150, L.bowl.y - 6, '');
     el(ui, 'tag', L.bowl.x + L.bowl.w / 2, L.bowl.y + 150, 'Mixing bowl').style.pointerEvents = 'none';
 
-    // ingredient jar with four tap-to-refill tubes
-    $.jar = el(kitchen, 'jar', L.jar.x, L.jar.y, '');
-    const jk = L.jar.w / 220;
-    $.tubes = [0, 1, 2, 3].map((i) => {
-      const t = el(kitchen, 'tube', L.jar.x + (34 + i * 38) * jk, L.jar.y + 30 * jk, '', `tube:${i}`);
-      t.style.width = 34 * jk + 'px'; t.style.height = 150 * jk + 'px';
-      return t;
-    });
-    el(ui, 'tag', L.jar.x + L.jar.w / 2, L.jar.y + 190, 'Tap a tube to top it up').style.pointerEvents = 'none';
-
     // tins
     $.tins = {};
     day.shapes.forEach((s, i) => {
@@ -196,7 +184,7 @@
     pauseB.addEventListener('pointerdown', (e) => { e.stopPropagation(); pause(); });
     musicButtons(ui, 1130, 14);
     $.goal = el(ui, 'pill', 960, 92, '');
-    $.goal.style.cssText += 'width:306px;height:56px;font-size:20px;justify-content:center;';
+    $.goal.style.cssText += 'width:306px;height:64px;font-size:20px;line-height:1.15;justify-content:center;flex-direction:column;';
 
     renderAll();
   }
@@ -214,7 +202,7 @@
 
   // ------------------------------------------------------------ render
   function renderAll() {
-    renderSlots(); renderBowl(); renderJar(); renderTins(); renderPlate(); renderBoxes(); renderOvens(true); renderTop(); renderSelection();
+    renderSlots(); renderBowl(); renderTins(); renderPlate(); renderBoxes(); renderOvens(true); renderTop(); renderSelection();
   }
   function renderSlots() {
     S.slots.forEach((c, i) => { $.slots[i].innerHTML = c ? cookieImg(c, 104) : ''; });
@@ -226,10 +214,6 @@
     $.bowl.classList.toggle('wobble', S.bowl.mixing > 0);
     $.bowlBadge.textContent = S.bowl.scoops;
     $.bowlBadge.style.display = S.bowl.scoops > 0 ? 'flex' : 'none';
-  }
-  function renderJar() {
-    const lv = S.ing.map((v, i) => (S.refill[i] > 0 ? Math.min(1, v + (1 - S.refill[i] / 1.2) * (1 - v)) : v)).map((v) => Math.round(v * 20) / 20);
-    $.jar.innerHTML = img(`jar:${lv.join(',')}`, () => Art.ingredientJar(lv, 220), L.jar.w);
   }
   function renderTins() {
     for (const s of S.day.shapes) {
@@ -302,7 +286,8 @@
     const g = S.day.goals;
     const stars = g.filter((v) => total() >= v).length;
     const next = g.find((v) => total() < v);
-    $.goal.innerHTML = `<span style="color:#ffc94d;font-size:26px;letter-spacing:2px">${'★'.repeat(stars)}<span style="color:#ead8cc">${'★'.repeat(3 - stars)}</span></span>&nbsp;${next ? `Next star at ${next}` : 'All three stars!'}`;
+    const left = ordersToGo();
+    $.goal.innerHTML = `<div><span style="color:#ffc94d;letter-spacing:2px">${'★'.repeat(stars)}<span style="color:#ead8cc">${'★'.repeat(3 - stars)}</span></span>&nbsp;${next ? `Next star at ${next}` : 'All three stars!'}</div><div style="color:#9a7263">${left} order${left === 1 ? '' : 's'} to go</div>`;
   }
   function renderSelection() {
     document.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel'));
@@ -322,23 +307,21 @@
   function tip() {
     const d = S.day;
     const o = S.ovens.filter((v) => v.on);
-    const needDough = USE.some((u, i) => S.ing[i] < u * d.drain && S.refill[i] <= 0);
     const anyRaw = d.shapes.some((s) => S.tins[s] === 'raw');
     const cookies = S.slots.filter(Boolean);
     let t;
-    if (S.held && S.held.type === 'tin') t = ['tin', 'Now tap an empty oven to bake it.'];
-    else if (S.held) t = ['cookie', S.plate && S.held.from !== 'plate' ? 'Tap a box that wants this cookie, or the bin.' : 'Tap a box that wants this cookie, or the plate to decorate it.'];
+    if (S.held && S.held.type === 'tin') t = ['tin2', 'Drop it on an empty oven.'];
+    else if (S.held) t = ['cookie2', 'Drop it on a box, the plate or the bin.'];
     else if (o.some((v) => v.state === 'baking' && v.t > d.bake + d.window * 0.55)) t = ['burn', 'Quick, a batch is about to burn!'];
     else if (o.some((v) => v.state === 'baked')) t = ['baked', 'Ding! Tap the glowing oven to take them out.'];
     else if (o.some((v) => v.state === 'burnt')) t = ['burnt', 'Oh no! Tap the smoky oven to clear it.'];
     else if (S.plate && !S.plate.design && Object.keys($.bags).length) t = ['ice', 'Tap a glowing icing bag to decorate.'];
-    else if (cookies.some((c) => S.boxes.some((b) => b && !b.leaving && b.want.shape === c.shape && (b.want.design || null) === (c.design || null)))) t = ['pack', 'Drag cookies into the boxes that want them.'];
-    else if (anyRaw && o.some((v) => v.state === 'empty')) t = ['toOven', 'Drag a dough tin into an empty oven.'];
+    else if (cookies.some((c) => S.boxes.some((b) => b && !b.leaving && b.want.shape === c.shape && (b.want.design || null) === (c.design || null)))) t = ['pack2', 'Tap a cookie to send it to its box.'];
+    else if (anyRaw && o.some((v) => v.state === 'empty')) t = ['toOven2', 'Tap a dough tin to pop it in the oven.'];
     else if (S.bowl.scoops > 0 && d.shapes.some((s) => S.tins[s] === 'empty')) t = ['fill', 'Tap a tin that matches a box to fill it.'];
-    else if (S.bowl.scoops === 0 && S.bowl.mixing <= 0 && needDough) t = ['jar', 'A tube is low: tap it to top it up.'];
     else if (S.bowl.scoops === 0 && S.bowl.mixing <= 0) t = ['mix', 'Tap the bowl to mix more dough.'];
-    else if (cookies.some((c) => !c.design) && S.boxes.some((b) => b && b.want.design)) t = ['plate', 'Drag a plain cookie onto the plate to ice it.'];
-    else if (cookies.length) t = ['pack', 'Drag cookies into the boxes that want them.'];
+    else if (cookies.some((c) => !c.design) && S.boxes.some((b) => b && b.want.design)) t = ['plate2', 'Tap a plain cookie to put it on the plate, then tap an icing.'];
+    else if (cookies.length) t = ['pack2', 'Tap a cookie to send it to its box.'];
     else t = ['busy', ''];
     if (t[0] === S.tipKey) return;
     S.tipKey = t[0];
@@ -407,7 +390,8 @@
   }
   function fillBoxes() {
     S.boxes.forEach((b, i) => {
-      if (!b) {
+      if (!b && S.ordersLeft > 0) {
+        S.ordersLeft--;
         S.boxes[i] = newOrder();
         $.boxes[i].dataset.v = '';
         anim($.boxes[i], 'enter');
@@ -420,24 +404,9 @@
   function mix() {
     if (S.bowl.mixing > 0) return;
     if (S.bowl.scoops > 0) { toast('The bowl still has dough: tap a tin to use it'); anim($.bowl, 'shake'); return; }
-    const need = USE.map((u) => u * S.day.drain);
-    const low = need.map((n, i) => S.ing[i] < n);
-    if (low.some(Boolean)) {
-      Sfx.nope();
-      low.forEach((l, i) => l && anim($.tubes[i], 'shake'));
-      anim($.jar, 'shake');
-      toast(`Top up the ${Art.INGREDIENTS[low.indexOf(true)].name.toLowerCase()} first!`);
-      return;
-    }
-    S.ing = S.ing.map((v, i) => v - need[i]);
     S.bowl.mixing = 1.3;
     Sfx.whisk();
-    renderBowl(); renderJar();
-  }
-  function refill(i) {
-    if (S.refill[i] > 0 || S.ing[i] > 0.97) return;
-    S.refill[i] = 1.2;
-    Sfx.pour();
+    renderBowl();
   }
   function fillTin(s) {
     if (S.bowl.scoops <= 0) {
@@ -541,6 +510,12 @@
           $.boxes[+a].classList.remove('leave');
           S.boxes[+a] = null;
           fillBoxes();
+          renderTop();
+          // every order of the day packed: close early, with a bonus for the time left
+          if (S.ordersLeft === 0 && S.boxes.every((x) => !x)) {
+            S.score.time = Math.max(0, Math.ceil(S.time));
+            endDay(true);
+          }
         }, 1000);
       }
       renderTop();
@@ -561,7 +536,35 @@
     return false;
   }
 
-  // ------------------------------------------------------------ input: tap-tap or drag, mouse and touch
+  // ------------------------------------------------------------ tap-to-send
+  // One tap does the obvious next thing: a dough tin goes to a free oven, a cookie goes to the
+  // first box that wants it (or, if it's plain and wants icing, to the plate). Drag still works.
+  function fly(html, fromNode, toNode) {
+    const [x0, y0] = centerOf(fromNode), [x1, y1] = centerOf(toNode);
+    const d = el(ui, 'fly', x0, y0, html);
+    d.style.transform = 'translate(-50%, -50%)';
+    requestAnimationFrame(() => requestAnimationFrame(() => { d.style.transform = `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(.7)`; d.style.opacity = '.2'; }));
+    setTimeout(() => d.remove(), 420);
+  }
+  function autoSend(h) {
+    if (h.type === 'tin') {
+      const i = S.ovens.findIndex((o) => o.on && o.state === 'empty');
+      if (i < 0) { Sfx.nope(); anim($.tins[h.shape], 'shake'); toast('All the ovens are busy'); return; }
+      fly(img(`tin:${h.shape}:raw`, () => Art.tin(h.shape, 'raw', 120), 90), $.tins[h.shape], $.ovens[i].d);
+      drop(h, `oven:${i}`);
+      return;
+    }
+    const c = peekCookie(h);
+    if (!c) return;
+    const src = h.from === 'plate' ? $.plate : $.slots[h.i];
+    const bi = S.boxes.findIndex((b) => b && !b.leaving && b.want.shape === c.shape && (b.want.design || null) === (c.design || null));
+    if (bi >= 0) { fly(cookieImg(c, 90), src, $.boxes[bi]); drop(h, `box:${bi}`); return; }
+    const icable = !c.design && Object.keys($.bags).length && S.day.designs.some((k) => k.endsWith('-' + c.shape));
+    if (h.from === 'slot' && icable && !S.plate && S.piping <= 0) { fly(cookieImg(c, 90), src, $.plate); drop(h, 'plate'); return; }
+    Sfx.nope(); anim(src, 'shake');
+  }
+
+  // ------------------------------------------------------------ input: tap, or drag, mouse and touch
   let press = null;
   function keyAt(x, y) {
     const n = document.elementFromPoint(x, y);
@@ -597,7 +600,6 @@
     if (!k) return;
     const [t, a] = k.split(':');
     if (t === 'bowl') mix();
-    else if (t === 'tube') refill(+a);
     else if (t === 'tin') {
       if (S.tins[a] === 'empty') fillTin(a);
       else if (S.tins[a] === 'raw') pick({ type: 'tin', shape: a }, e, img(`tin:${a}:raw`, () => Art.tin(a, 'raw', 120), 90));
@@ -610,7 +612,7 @@
   function pick(h, e, html) {
     S.held = h;
     Sfx.pick();
-    press = { x: e.clientX, y: e.clientY, html, drag: false, id: e.pointerId };
+    press = { x: e.clientX, y: e.clientY, html, drag: false, id: e.pointerId, from: e.target };
     renderSelection();
   }
   window.addEventListener('pointermove', (e) => {
@@ -625,7 +627,8 @@
     if (!press) return;
     const p = press;
     press = null;
-    if (!p.drag || !S || !S.held) { hideGhost(); return; }
+    if (!S || !S.held) { hideGhost(); return; }
+    if (!p.drag) { hideGhost(); const h = S.held; S.held = null; autoSend(h); renderSelection(); tip(); return; }
     hideGhost();
     const k = keyAt(e.clientX, e.clientY);
     const h = S.held;
@@ -648,14 +651,6 @@
   function update(dt) {
     const d = S.day;
     S.time -= dt;
-    // refills
-    S.refill.forEach((r, i) => {
-      if (r > 0) {
-        S.refill[i] = r - dt;
-        if (S.refill[i] <= 0) { S.refill[i] = 0; S.ing[i] = 1; anim($.tubes[i], 'pop'); }
-        renderJar();
-      }
-    });
     // mixing
     if (S.bowl.mixing > 0) {
       S.bowl.mixing -= dt;
@@ -713,11 +708,11 @@
         <div class="st">${[0, 1, 2].map((n) => `<span class="${n < st ? 'on' : ''}">★</span>`).join('')}</div></div>`;
     }).join('');
     const steps = [
-      [img('t-bowl', () => Art.mixingBowl(1, 180), 120), 'Mix', 'Tap the bowl. Keep the jar topped up.'],
+      [img('t-bowl', () => Art.mixingBowl(1, 180), 120), 'Mix', 'Tap the bowl to mix dough.'],
       [img('t-tin', () => Art.tin('heart', 'raw', 120), 84), 'Fill a tin', 'Tap a tin to fill it with dough.'],
-      [img('t-oven', () => Art.oven('baking', 260), 100), 'Bake', 'Drag it to an oven. Take it out in the green!'],
-      [img('t-pipe', () => Art.pipingBag('pinkLace', 90), 50) + img('d:pinkLace-scallop', () => Art.design('pinkLace-scallop', 120), 74), 'Decorate', 'Put a cookie on the plate and tap an icing bag.'],
-      [img('t-box', () => Art.orderBox('pinkLace-heart', 1, 2, 190), 88), 'Pack', 'Drag cookies into the boxes that want them.'],
+      [img('t-oven', () => Art.oven('baking', 260), 100), 'Bake', 'Tap the tin to bake. Take it out in the green!'],
+      [img('t-pipe', () => Art.pipingBag('pinkLace', 90), 50) + img('d:pinkLace-scallop', () => Art.design('pinkLace-scallop', 120), 74), 'Decorate', 'Tap a plain cookie onto the plate, then an icing.'],
+      [img('t-box', () => Art.orderBox('pinkLace-heart', 1, 2, 190), 88), 'Pack', 'Tap a cookie to send it to its box. Fill every order!'],
     ].map(([pic, h, p]) => `<div class="step"><div class="pic">${pic}</div><b>${h}</b>${p}</div>`).join('');
     showScreen(`<div class="title">
       <div class="deco-cookie" style="left:60px;top:40px;transform:rotate(-12deg)">${img('d:pinkLace-heart', () => Art.design('pinkLace-heart', 120), 120)}</div>
@@ -779,7 +774,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') pause(); });
 
-  function endDay() {
+  function endDay(early = false) {
     S.over = true; S.time = 0; S.held = null;
     renderTop(); renderSelection(); hideGhost(); press = null;
     Music.setFast(false);
@@ -790,11 +785,12 @@
     const anyDeco = S.day.designs[0] || 'pinkLace-scallop';
     const next = S.dayIndex + 1 < DAYS.length && stars > 0;
     showScreen(`<div class="veil"><div class="panel" style="width:600px">
-      <h2>Closing time!</h2>
+      <h2>${early ? 'All orders done!' : 'Closing time!'}</h2>
       ${row(img('r-box', () => Art.orderBox('pinkLace-heart', 3, 3, 190), 58), 'Boxes packed', sc.box, PTS.box, 0.2)}
       ${row(img(`d:${anyDeco}`, () => Art.design(anyDeco, 120), 58), 'Decorated cookies', sc.deco, PTS.deco, 0.5)}
       ${row(img('ck:scallop::', () => Art.cookie('scallop', { size: 120 }), 58), 'Plain cookies', sc.plain, PTS.plain, 0.8)}
       ${row(img('bin', () => Art.wasteBin(130), 46), 'Wasted', sc.waste, PTS.waste, 1.1)}
+      ${early ? `<div class="score-row" style="animation-delay:1.25s"><div><svg width="46" height="46" viewBox="0 0 34 34"><circle cx="17" cy="18" r="13" fill="#fffaf3" stroke="#9a4a32" stroke-width="3"/><path d="M17 11 V18 L22 21" fill="none" stroke="#e0577a" stroke-width="3" stroke-linecap="round"/><rect x="13" y="1.5" width="8" height="5" rx="2" fill="#9a4a32"/></svg></div><div>Time left × ${sc.time}s</div><div class="v">${sc.time * PTS.time}</div></div>` : ''}
       <div class="score-row total" style="animation-delay:1.4s"><div></div><div>Total</div><div class="v">${tot}</div></div>
       <div class="stars">${[0, 1, 2].map((n) => `<span class="${n < stars ? 'on' : ''}">★</span>`).join('')}</div>
       <p>${stars === 3 ? 'A perfect day at the bakery!' : stars ? `Lovely work! ${S.day.goals[stars]} points for the next star.` : `So close! You need ${S.day.goals[0]} points for a star.`}</p>
