@@ -43,7 +43,7 @@ const Bakers = (() => {
       ${face(20, -8, 6, 6)}`, size);
   }
 
-  // 2. the bear cub baker, now on the shared mascot body (js/mascots.js): chef hat, one-piece apron with straps,
+  // 2. Cubby, the bear cub baker, now on the shared mascot body (js/mascots.js): chef hat, one-piece apron with straps,
   // and a wavy-edged biscuit in his paw. Same call and shape as before: bear(size) -> an SVG size wide, 1.36x tall.
   function bear(size = 240) {
     return MASCOTS.build(MASCOTS.A.baker, "idle", { vb: "8.5 -2 186 253", size });
