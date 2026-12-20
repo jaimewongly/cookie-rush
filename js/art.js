@@ -148,10 +148,18 @@ const Art = (() => {
     [[-15, -43], [-5, -36], [0, -22]],
   ]);
   // a chunky teddy: soft-blended head, ears, arms and legs make one outline
+  // a chunky flat teddy: wide round head, round ears, arms angled out, short legs
+  const capsule = (ax, ay, bx, by, r) => (x, y) => {
+    const vx = bx - ax, vy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)));
+    return Math.hypot(x - ax - vx * t, y - ay - vy * t) - r;
+  };
+  const ellipse = (cx, cy, rx, ry) => (x, y) => (Math.hypot((x - cx) / rx, (y - cy) / ry) - 1) * Math.min(rx, ry);
   const teddySdf = (() => {
-    const parts = [circ(0, -13, 26), circ(-20.5, -34, 10), circ(20.5, -34, 10), circ(0, 20, 18),
-      circ(-23, 11, 8.6), circ(23, 11, 8.6), circ(-11, 36, 10), circ(11, 36, 10)];
-    return (x, y) => parts.reduce((d, p) => smin(d, p(x, y), 4.5), 1e9);
+    const parts = [ellipse(0, -21, 28, 22.5), circ(-21, -38, 9.5), circ(21, -38, 9.5),
+      ellipse(0, 12, 21, 19), capsule(-15, 4, -28, 12, 11), capsule(15, 4, 28, 12, 11),
+      capsule(-11.5, 29, -12, 35, 11), capsule(11.5, 29, 12, 35, 11)];
+    return (x, y) => parts.reduce((d, p) => smin(d, p(x, y), 3.5), 1e9);
   })();
   const roundRectSdf = (w, h, r) => (x, y) => {
     const qx = Math.abs(x) - (w - r), qy = Math.abs(y) - (h - r);
@@ -237,12 +245,14 @@ const Art = (() => {
   // the simple pressed-in marks every plain cookie has
   function plainMarks(shape, c) {
     switch (shape) {
-      case 'scallop': return ringDots('scallop', 11, 12, 2.4, c) + ringDots('round', 28, 6, 2.4, c, 0.5) + dot(0, 0, 2.4, c);
+      case 'scallop':
+        return ringDots('scallop', 10, 16, 2.1, c) +
+          `<text x="0" y="4.6" text-anchor="middle" font-family="'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif" font-weight="700" font-size="12.5" letter-spacing=".6" fill="${c}">BISCUIT</text>`;
       case 'round':
         return ringDots('round', 7, 18, 1.8, c) +
           `<text x="0" y="4.5" text-anchor="middle" font-family="'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif" font-weight="700" font-size="12.5" letter-spacing=".6" fill="${c}">BISCUIT</text>`;
-      case 'heart': return gridDots('heart', 8, 15, 2.8, c);
-      case 'teddy': return teddyFace(c, c) + dot(0, 16, 2.2, c) + dot(0, 26, 2.2, c) + dot(-20.5, -34, 3.6, c) + dot(20.5, -34, 3.6, c);
+      case 'heart': return gridDots('heart', 9, 19, 3, c);
+      case 'teddy': return `<path d="${shapePath('teddy', 4.5)}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" opacity=".7"/>` + teddyFace(c, c) + dot(-7, 11, 2.4, c) + dot(7, 11, 2.4, c) + dot(-12, 35, 2.4, c) + dot(12, 35, 2.4, c);
       case 'star': {
         let s = dot(0, 0, 2.6, c);
         for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; s += dot(Math.sin(a) * 25, -Math.cos(a) * 25, 2.6, c); }
@@ -262,8 +272,8 @@ const Art = (() => {
     return '';
   }
   function teddyFace(eye, nose) {
-    return dot(-9, -17, 2.9, eye) + dot(9, -17, 2.9, eye) +
-      `<ellipse cx="0" cy="-10" rx="3.2" ry="2.4" fill="${nose}"/><path d="M-3.6 -6.4 Q0 -3.6 3.6 -6.4" fill="none" stroke="${nose}" stroke-width="1.6" stroke-linecap="round"/>`;
+    return dot(-10, -22, 3, eye) + dot(10, -22, 3, eye) +
+      `<ellipse cx="0" cy="-14" rx="3.4" ry="2.6" fill="${nose}"/><path d="M-3.8 -10 Q0 -7 3.8 -10" fill="none" stroke="${nose}" stroke-width="1.7" stroke-linecap="round"/>`;
   }
 
   // ---------------------------------------------------------------- cookie
@@ -367,6 +377,68 @@ const Art = (() => {
       },
     },
   };
+  // ---------------------------------------------------------------- v3: four shapes x four finishes
+  const SET_SHAPES = ['scallop', 'heart', 'teddy', 'flower'];
+  const FINISHES = {
+    sprinkle: { name: 'Sprinkle Party', bag: 'sprinkle' },
+    chocDip: { name: 'Choc-Dip', bag: 'chocDip' },
+    chocStripe: { name: 'Choc Stripe', bag: 'chocStripe' },
+    pinkLace: { name: 'Pink Lace', bag: 'pinkLace' },
+  };
+  const LACE = ['#ffadc9', '#e8709a', '#d85a88'];
+  function evenSprinkles(shape, inset, seed, gap = 10.5, colors = SPRINKLES, keep = () => true) {
+    // a jittered grid, so sprinkles cover the whole cookie evenly
+    const r = rng(seed), sdf = SHAPES[shape].sdf;
+    let s = '';
+    for (let row = -6; row <= 6; row++) for (let col = -6; col <= 6; col++) {
+      const x = col * gap + (row % 2 ? gap / 2 : 0) + (r() - 0.5) * gap * 0.5, y = row * gap * 0.87 + (r() - 0.5) * gap * 0.5;
+      const pick = r(), rot = Math.round(r() * 180);
+      if (sdf(x, y) >= -inset || !keep(x, y)) continue;
+      s += `<rect x="${f(x - 3.5)}" y="${f(y - 1.3)}" width="7" height="2.6" rx="1.3" fill="${colors[Math.floor(pick * colors.length)]}" transform="rotate(${rot} ${f(x)} ${f(y)})"/>`;
+    }
+    return s;
+  }
+  function finishBody(finish, shape, d) {
+    const face = shape === 'teddy';
+    switch (finish) {
+      case 'sprinkle':
+        return icing(shape, face ? 4.5 : 6, 'white') + evenSprinkles(shape, face ? 7 : 9.5, shape.length * 7, face ? 8.5 : 10.5, SPRINKLES, face ? (x, y) => y > -3 || Math.abs(x) > 22 && y > -34 : () => true) + (face ? teddyFace('#6a3a24', '#6a3a24') : '');
+      case 'chocDip': {
+        // the bottom of the cookie dipped in chocolate, with a few sprinkles on the dip
+        let wave = 'M-70 5';
+        for (let x = -70; x < 70; x += 10) wave += ` Q${x + 5} ${x % 20 === 0 ? 11 : -1} ${x + 10} 5`;
+        const id = nid('dip');
+        const bare = plainMarksBare(shape, d.dot);
+        return bare + `<clipPath id="${id}"><path d="${wave} L70 70 L-70 70Z"/></clipPath><g clip-path="url(#${id})">` +
+          `<path d="${shapePath(shape)}" fill="${ICING.cocoa[0]}" stroke="${OUT}" stroke-width="3.4" stroke-linejoin="round"/>` +
+          evenSprinkles(shape, 7, 9, 12, ['#ff7eb0', '#ffffff', '#ffc94d', '#7fbcf5']) + `</g>` +
+          `<clipPath id="${id}b"><path d="${shapePath(shape, 1.5)}"/></clipPath><path d="${wave}" fill="none" stroke="${ICING.cocoa[1]}" stroke-width="2.4" clip-path="url(#${id}b)"/>`;
+      }
+      case 'chocStripe': {
+        let stripes = '';
+        for (let x = -48; x <= 48; x += 11) stripes += `<rect x="${x - 2.4}" y="-60" width="4.8" height="120" fill="#ffadc9"/>`;
+        return icing(shape, face ? 4 : 5, 'cocoa') + clipTo(shape, face ? 5 : 6, stripes) + (face ? teddyFace('#fffaf2', '#fffaf2') : '');
+      }
+      case 'pinkLace': {
+        let lace = `<path d="${shapePath(shape, face ? 4 : 5)}" fill="${LACE[0]}" stroke="${LACE[2]}" stroke-width="2.4" stroke-linejoin="round"/>`;
+        lace += `<path d="${shapePath(shape, face ? 8 : 10)}" fill="none" stroke="${LACE[1]}" stroke-width="2.4" stroke-dasharray="0.1 6" stroke-linecap="round"/>`;
+        if (face) lace += teddyFace('#a33d62', '#a33d62') + dot(-7, 12, 2.6, LACE[1]) + dot(7, 12, 2.6, LACE[1]);
+        else if (shape === 'flower') { for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; lace += dot(Math.sin(a) * 25, -Math.cos(a) * 25, 3, LACE[1]); } lace += `<circle r="9" fill="${LACE[1]}"/>`; }
+        else { lace += ringDots('round', 26, 8, 2.6, LACE[1]) + dot(0, 0, 4, LACE[1]); }
+        return lace;
+      }
+    }
+    return '';
+  }
+  // plain marks for the part of a cookie that stays bare (used under a dip)
+  function plainMarksBare(shape, c) {
+    if (shape === 'scallop') return ringDots('scallop', 10, 16, 2.1, c);
+    return plainMarks(shape, c);
+  }
+  for (const sh of SET_SHAPES) for (const [fk, F] of Object.entries(FINISHES)) {
+    DESIGNS[`${fk}-${sh}`] = { name: F.name, finish: fk, shape: sh, deco: (s, d) => ({ body: finishBody(fk, s, d) }) };
+  }
+
   function design(key, size) {
     const D = DESIGNS[key];
     return cookie(D.shape, { size, dough: D.dough, deco: D.deco });
@@ -728,8 +800,22 @@ const Art = (() => {
     </svg>`;
   }
 
+  const BAGS = {
+    sprinkle: { c: ICING.white, extra: [[38, 40, '#ff7eb0'], [50, 50, '#7fbcf5'], [42, 62, '#ffc94d'], [52, 34, '#6fd0a8']].map(([x, y, k]) => `<rect x="${x - 4}" y="${y - 1.4}" width="8" height="2.8" rx="1.4" fill="${k}" transform="rotate(${x * 7} ${x} ${y})"/>`).join('') },
+    chocDip: { c: ICING.cocoa, extra: '' },
+    chocStripe: { c: ICING.cocoa, extra: '<path d="M33 30 L39 84 M45 30 L45 90 M57 30 L51 84" stroke="#ffadc9" stroke-width="4.5" stroke-linecap="round"/>' },
+    pinkLace: { c: ['#ffadc9', '#d85a88'], extra: '<path d="M30 40 Q45 46 60 40 M33 56 Q45 62 57 56" fill="none" stroke="#d85a88" stroke-width="2.6" stroke-dasharray="0.1 6" stroke-linecap="round"/>' },
+  };
   function pipingBag(colorKey, size = 90) {
-    const c = ICING[colorKey];
+    const bag = BAGS[colorKey];
+    const c = bag ? bag.c : ICING[colorKey];
+    if (bag) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 120" width="${size}" height="${f(size * 120 / 90)}">
+      <path d="M20 22 Q45 10 70 22 L50 96 Q45 102 40 96 Z" fill="${c[0]}" ${SW}/>${bag.extra}
+      <path d="M20 22 Q45 34 70 22 Q66 12 45 12 Q24 12 20 22Z" fill="#fffaf2" ${SW}/>
+      <path d="M40 94 L45 110 L50 94Z" fill="#c9d3de" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>
+    </svg>`;
+    }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 120" width="${size}" height="${f(size * 120 / 90)}">
       <path d="M20 22 Q45 10 70 22 L50 96 Q45 102 40 96 Z" fill="${c[0]}" ${SW}/>
       <path d="M20 22 Q45 34 70 22 Q66 12 45 12 Q24 12 20 22Z" fill="#fffaf2" ${SW}/>
@@ -757,6 +843,6 @@ const Art = (() => {
     </svg>`;
   }
 
-  return { plate, bakerBadge, specOf, cookie, design, DESIGNS, SHAPES, ICING, hazel, oven, tin, shelf, orderBox, wasteBin, ingredientJar, mixingBowl, pipingBag, INGREDIENTS };
+  return { plate, bakerBadge, specOf, cookie, design, DESIGNS, SET_SHAPES, FINISHES, OUT, contours, smin, circ, ellipse, capsule, SHAPES, ICING, hazel, oven, tin, shelf, orderBox, wasteBin, ingredientJar, mixingBowl, pipingBag, INGREDIENTS };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

@@ -1,57 +1,58 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Hazel's Cookie Rush: art style sheet</title>
+<html><head><meta charset="utf-8"><title>Cookie Rush: art style sheet v3</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; width: 1600px; background: #fff3e8; font-family: "Fredoka", "Segoe UI", sans-serif; color: #9a4a32;
     background-image: radial-gradient(#ffe3d2 1.6px, transparent 1.8px); background-size: 26px 26px; }
-  header { display: flex; align-items: center; gap: 22px; padding: 30px 44px 8px; }
-  h1 { margin: 0; font-size: 50px; font-weight: 600; color: #e0577a; letter-spacing: .5px; }
+  header { display: flex; align-items: center; gap: 22px; padding: 28px 44px 6px; }
+  h1 { margin: 0; font-size: 50px; font-weight: 600; color: #e0577a; }
   h1 span { color: #c98340; }
-  .sub { font-size: 20px; color: #9a7263; padding: 0 44px 18px; max-width: 1400px; line-height: 1.4; }
+  .sub { font-size: 20px; color: #a87a68; padding: 0 44px 18px; max-width: 1450px; line-height: 1.4; }
   .card { background: #fffaf4; border: 3px solid #f6d9c8; border-radius: 30px; padding: 18px 24px 20px; margin: 0 44px 22px; box-shadow: 0 6px 0 #f6d9c8; }
-  .card h2 { margin: 0 0 4px; font-size: 27px; font-weight: 600; }
+  .card h2 { margin: 0 0 6px; font-size: 27px; font-weight: 600; }
   .card h2 small { font-size: 17px; color: #b08877; font-weight: 400; margin-left: 10px; }
   .row { display: flex; align-items: flex-end; justify-content: space-around; gap: 10px; flex-wrap: wrap; }
-  .item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 17px; color: #9a7263; text-align: center; }
+  .item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 17px; color: #a87a68; text-align: center; }
   .item b { color: #9a4a32; font-weight: 500; }
-  .stage { background: linear-gradient(#ffe9da 0 72%, #f9dccb 72%); border-radius: 22px; padding: 16px 10px 8px; }
-  .cookies { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px 10px; }
-  .cookies .item { padding: 6px 0; }
-  .label { font-size: 15px; color: #b08877; margin: 10px 0 2px 6px; letter-spacing: .5px; text-transform: uppercase; }
+  table.grid { width: 100%; border-collapse: collapse; }
+  .grid th { font-weight: 500; font-size: 19px; padding: 4px 0 8px; color: #9a4a32; }
+  .grid th small { display: block; font-size: 14px; color: #b08877; font-weight: 400; }
+  .grid td { text-align: center; padding: 2px 0; }
+  .grid td.rowh { font-size: 20px; font-weight: 500; text-align: left; width: 120px; }
+  .stage { background: linear-gradient(#ffe9da 0 76%, #f9dccb 76%); border-radius: 22px; padding: 14px 10px 8px; }
   .swatches { display: flex; gap: 12px; flex-wrap: wrap; }
-  .sw { width: 92px; text-align: center; font-size: 14px; color: #9a7263; }
+  .sw { width: 92px; text-align: center; font-size: 14px; color: #a87a68; }
   .sw i { display: block; height: 52px; border-radius: 16px; border: 2.5px solid #9a4a32; margin-bottom: 4px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; margin: 0 44px 22px; }
-  .two .card { margin: 0; }
 </style></head>
 <body>
 <header>
   <div id="logo"></div>
   <div>
-    <h1>Hazel's <span>Cookie Rush</span></h1>
-    <div style="font-size:21px;color:#9a7263">Art style sheet v2 · flat and old-school (working title)</div>
+    <h1>Cookie <span>Rush</span></h1>
+    <div style="font-size:21px;color:#a87a68">Art style sheet v3 · the locked set (working title)</div>
   </div>
 </header>
-<div class="sub">A tiny cookie shop rush. You mix the dough, press it into shaped tins, bake it (without burning it!), frost and decorate, then pack the order boxes before closing time. v2: flat colours with one warm, slightly thick outline, simple evenly spaced dots instead of speckles, a plump heart and a one-piece teddy. The baker is on hold.</div>
+<div class="sub">The set is locked to four shapes and four finishes, so every finish works on every shape: 16 order designs. Flat colours, one warm outline and simple evenly spaced dots. The teddy is a chunky one-piece bear with a pressed line inside its edge. Below that are three chibi baker options in the flat retro house style.</div>
 
 <div class="card">
-  <h2>Next to the reference <small>our own drawings in the same flat, old-school spirit: one warm outline, flat fills, evenly spaced dots</small></h2>
-  <div class="row" id="compare"></div>
+  <h2>The set <small>4 shapes × 4 finishes</small></h2>
+  <table class="grid" id="grid"></table>
 </div>
 
 <div class="card">
-  <h2>The cookies <small>seven shapes, plain or iced: flat icing, piped lines and dots, sprinkle dashes</small></h2>
-  <div class="label">Plain, fresh from the oven</div>
-  <div class="cookies" id="plain"></div>
-  <div class="label">Decorated: the order designs</div>
-  <div class="cookies" id="fancy"></div>
-  <div class="label">Raw dough and oops</div>
-  <div class="cookies" id="raw"></div>
+  <h2>Pick a baker <small>flat retro chibi: big head, flat fills, thick warm-brown outline, dot eyes, tiny limbs</small></h2>
+  <div class="stage"><div class="row" id="bakers"></div></div>
+  <div class="row" id="small" style="margin-top:10px"></div>
 </div>
 
 <div class="card">
-  <h2>The kitchen <small>oven, shaped tins, mixing bowl, ingredient jar, piping bags, order box, shelf and waste bin</small></h2>
+  <h2>Tins, dough and oops</h2>
+  <div class="row" id="tins"></div>
+</div>
+
+<div class="card">
+  <h2>The kitchen <small>unchanged from v2, with the four icing bags</small></h2>
   <div class="row" id="kitchen1"></div>
   <div class="row" id="kitchen2" style="margin-top:14px"></div>
 </div>
@@ -62,58 +63,47 @@
 </div>
 
 <script src="../js/art.js"></script>
+<script src="../js/bakers.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const item = (svg, name, note) => `<div class="item">${svg}<b>${name}</b>${note ? `<span>${note}</span>` : ''}</div>`;
+  const NAMES = { scallop: 'Wavy round', heart: 'Heart', teddy: 'Teddy', flower: 'Daisy' };
+  $('logo').innerHTML = Art.design('pinkLace-scallop', 110);
 
-  $('logo').innerHTML = Art.design('pinkScallop', 110);
-  document.querySelector('h1').innerHTML = 'Cookie <span>Rush</span>';
+  const fins = Object.entries(Art.FINISHES);
+  $('grid').innerHTML = `<tr><th></th><th>Plain<small>fresh from the oven</small></th>${fins.map(([k, F]) => `<th>${F.name}<small>${Art.pipingBag(k, 34)}</small></th>`).join('')}</tr>` +
+    Art.SET_SHAPES.map((s) => `<tr><td class="rowh">${NAMES[s]}</td><td>${Art.cookie(s, { size: 150 })}</td>${fins.map(([k]) => `<td>${Art.design(k + '-' + s, 150)}</td>`).join('')}</tr>`).join('');
 
-  $('compare').innerHTML = [
-    item(Art.design('pinkScallop', 130), 'Pink Lace'), item(Art.design('sprinkleRound', 130), 'Sprinkle Party'),
-    item(Art.design('lemonDots', 130), 'Lemon Drop'), item(Art.design('chocStripe', 130), 'Choc Stripe'),
-    item(Art.cookie('round', { size: 130 }), 'Stamp biscuit'), item(Art.cookie('heart', { size: 130 }), 'Choc-chip heart'),
-    item(Art.cookie('teddy', { size: 130 }), 'Teddy'), item(Art.design('honeyTeddy', 130), 'Snow Teddy'),
-  ].join('');
+  $('bakers').innerHTML = [
+    [Bakers.girl(290), 'A. Little baker', 'a chibi girl with a bob, chef hat and pink apron'],
+    [Bakers.bear(290), 'B. Bear cub', 'a nod to the teddy cookies'],
+    [Bakers.lamb(290), 'C. Lamb', 'fluffy wool and a polka-dot kerchief'],
+  ].map(([svg, n, note]) => item(svg, n, note)).join('');
+  $('small').innerHTML = `<div class="item"><div style="display:flex;gap:26px;align-items:flex-end">${Bakers.girl(90)}${Bakers.bear(90)}${Bakers.lamb(90)}</div><span>at real game size</span></div>`;
 
-  $('plain').innerHTML = [
-    ['scallop', 'Wavy round'], ['heart', 'Heart'], ['teddy', 'Teddy'], ['star', 'Star'], ['flower', 'Daisy'],
-    ['round', 'Stamp biscuit'], ['biscuit', 'Plain biscuit'],
-  ].map(([s, n]) => item(Art.cookie(s, { size: 150 }), n)).join('');
-
-  const fancy = ['pinkScallop', 'sprinkleRound', 'lemonDots', 'chocStripe', 'sweetheart', 'sprinkleHeart', 'honeyTeddy', 'cocoaTeddy', 'twinkleStar', 'mintFlower', 'lavenderSwirl', 'chocoBiscuit'];
-  $('fancy').innerHTML = fancy.map((k) => item(Art.design(k, 150), Art.DESIGNS[k].name)).join('');
-
-  $('raw').innerHTML = [
-        item(Art.cookie('heart', { size: 150, dough: 'raw' }), 'Raw dough', 'before baking'),
-    item(Art.cookie('teddy', { size: 150, dough: 'raw' }), 'Raw teddy'),
-    item(Art.cookie('scallop', { size: 150, dough: 'cocoa' }), 'Cocoa dough', 'a later-day dough'),
-    item(Art.cookie('round', { size: 150, dough: 'burnt' }), 'Burnt!', 'goes in the bin'),
-    item(Art.tin('teddy', 'raw', 150), 'Teddy tin', 'with raw dough'),
-    item(Art.tin('star', 'raw', 150), 'Star tin', 'with raw dough'),
+  $('tins').innerHTML = [
+    ...Art.SET_SHAPES.map((s) => item(Art.tin(s, 'raw', 140), NAMES[s] + ' tin', 'with raw dough')),
+    item(Art.tin('teddy', null, 140), 'Teddy tin', 'empty'),
+    item(Art.cookie('heart', { size: 130, dough: 'burnt' }), 'Burnt!', 'goes in the bin'),
   ].join('');
 
   $('kitchen1').innerHTML = [
-    item(Art.oven('baking', 250), 'Oven, baking', 'timer bar fills; take it out in the green'),
-    item(Art.oven('burnt', 250), 'Oven, burning', 'bar goes red, smoke puffs'),
-    item(Art.tin('heart', 'raw', 150) , 'Heart tin', 'with raw dough'),
-    item(Art.tin('teddy', null, 150), 'Teddy tin', 'empty'),
-    item(Art.tin('star', null, 150), 'Star tin', 'empty'),
+    item(Art.oven('baking', 230), 'Oven, baking'),
+    item(Art.oven('burnt', 230), 'Oven, burning'),
+    item(Art.mixingBowl(0.7, 170), 'Mixing bowl'),
+    item(Art.ingredientJar([0.85, 0.5, 0.22, 0.7], 200), 'Ingredient jar'),
   ].join('');
-
   $('kitchen2').innerHTML = [
-    item(Art.mixingBowl(0.7, 180), 'Mixing bowl'),
-    item(Art.ingredientJar([0.85, 0.5, 0.22, 0.7], 220), 'Ingredient jar', 'flour, sugar, butter, milk: butter is low!'),
-    item(`<div style="display:flex;gap:2px">${['pink', 'white', 'lemon', 'mint'].map((c) => Art.pipingBag(c, 78)).join('')}</div>`, 'Icing bags'),
-    item(Art.orderBox('sweetheart', 1, 3, 180), 'Order box', '1 of 3 packed'),
-    item(Art.wasteBin(120), 'Waste bin'),
+    item(`<div style="display:flex;gap:8px">${fins.map(([k]) => Art.pipingBag(k, 70)).join('')}</div>`, 'Icing bags', 'Sprinkle Party · Choc-Dip · Choc Stripe · Pink Lace'),
+    item(Art.orderBox({ shape: 'heart', design: 'chocStripe-heart' }, 1, 3, 170), 'Order box', '1 of 3 packed'),
+    item(Art.wasteBin(110), 'Waste bin'),
   ].join('') + `<div style="width:100%"></div>` +
-    item(Art.shelf(1400, ['sweetheart', 'heart', 'honeyTeddy', 'teddy', 'pinkScallop', 'scallop', 'twinkleStar', 'mintFlower', 'sprinkleRound', 'lavenderSwirl', 'cocoaTeddy']), 'Cookie shelf', 'cookies wait here until they go in a box');
+    item(Art.shelf(1400, ['sprinkle-scallop', 'heart', 'pinkLace-teddy', 'chocDip-flower', 'scallop', 'chocStripe-heart', 'teddy', 'sprinkle-flower', 'chocDip-heart', 'pinkLace-scallop', 'chocStripe-teddy']), 'Cookie shelf');
 
   $('palette').innerHTML = [
-    ['#9a4a32', 'Outline'], ['#f8d7a4', 'Dough'], ['#cf8a52', 'Dough dots'], ['#9b5f3f', 'Cocoa dough'],
-    ['#f6a9b9', 'Shop pink'], ['#ffadc9', 'Pink icing'], ['#f97b8f', 'Cherry'], ['#ffe27a', 'Lemon'],
-    ['#a6e5c7', 'Mint'], ['#cdb8f5', 'Lavender'], ['#a9d8f7', 'Sky'], ['#f0675c', 'Waste red'], ['#fff3e8', 'Shop cream'],
+    ['#9a4a32', 'Outline'], ['#f8d7a4', 'Dough'], ['#cf8a52', 'Dough dots'], ['#8a5236', 'Chocolate'],
+    ['#ffadc9', 'Lace pink'], ['#d85a88', 'Lace edge'], ['#fffaf2', 'Icing white'], ['#f6a9b9', 'Shop pink'],
+    ['#ffc94d', 'Sprinkle'], ['#6fd0a8', 'Sprinkle'], ['#7fbcf5', 'Sprinkle'], ['#f0675c', 'Waste red'], ['#fff3e8', 'Shop cream'],
   ].map(([c, n]) => `<div class="sw"><i style="background:${c}"></i>${n}</div>`).join('');
 </script>
 </body></html>

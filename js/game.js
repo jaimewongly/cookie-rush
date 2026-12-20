@@ -26,27 +26,22 @@
 
   // ------------------------------------------------------------ the days
   // Which icing turns which plain cookie into which design.
-  const DECOR = {
-    scallop: { pink: 'pinkScallop', white: 'sprinkleRound' },
-    round: { lemon: 'lemonDots', cocoa: 'chocStripe', lavender: 'lavenderSwirl' },
-    heart: { cherry: 'sweetheart', pink: 'sprinkleHeart' },
-    teddy: { white: 'honeyTeddy', cocoa: 'cocoaTeddy' },
-    star: { lemon: 'twinkleStar' },
-    flower: { mint: 'mintFlower' },
-    biscuit: { cocoa: 'chocoBiscuit' },
-  };
-  const SHAPE_NAME = { scallop: 'wavy round', heart: 'heart', teddy: 'teddy', star: 'star', flower: 'daisy', round: 'stamp biscuit', biscuit: 'biscuit' };
+  const SHAPES4 = ['scallop', 'heart', 'teddy', 'flower'];
+  const FIN = ['sprinkle', 'chocDip', 'chocStripe', 'pinkLace'];
+  const DECOR = Object.fromEntries(SHAPES4.map((s) => [s, Object.fromEntries(FIN.map((f) => [f, `${f}-${s}`]))]));
+  const SHAPE_NAME = { scallop: 'wavy round', heart: 'heart', teddy: 'teddy', flower: 'daisy' };
+  const des = (shapes, fins) => shapes.flatMap((s) => fins.map((f) => `${f}-${s}`));
   const DAYS = [
-    { name: 'Day 1', blurb: 'Hearts and wavy rounds', intro: 'Opening day! Bake plain hearts and wavy rounds and pack them into the boxes.',
-      time: 120, shapes: ['heart', 'scallop'], designs: [], ovens: 2, bake: 5, window: 5, drain: 0.7, deco: 0, maxNeed: 2, goals: [700, 1100, 1500] },
-    { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Put a plain cookie on the plate, then tap an icing bag.',
-      time: 130, shapes: ['heart', 'scallop', 'teddy'], designs: ['sweetheart', 'pinkScallop', 'honeyTeddy'], ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [900, 1400, 1900] },
-    { name: 'Day 3', blurb: 'Stars and stamps', intro: 'New: star cookies, stamp biscuits, lemon icing and the Sprinkle Party. Boxes can want three now.',
-      time: 140, shapes: ['heart', 'scallop', 'teddy', 'star', 'round'], designs: ['sweetheart', 'pinkScallop', 'honeyTeddy', 'twinkleStar', 'sprinkleRound', 'lemonDots'], ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1100, 1700, 2300] },
-    { name: 'Day 4', blurb: 'Daisies and chocolate', intro: 'New: daisies, chocolate icing and a third oven. It is getting busy!',
-      time: 150, shapes: ['heart', 'scallop', 'teddy', 'star', 'round', 'flower'], designs: ['sweetheart', 'sprinkleHeart', 'pinkScallop', 'honeyTeddy', 'twinkleStar', 'sprinkleRound', 'lemonDots', 'mintFlower', 'chocStripe'], ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1300, 2000, 2700] },
-    { name: 'Day 5', blurb: 'The big rush', intro: 'New: biscuits and lavender icing. Every cookie is on the menu. Good luck!',
-      time: 160, shapes: ['heart', 'scallop', 'teddy', 'star', 'round', 'flower', 'biscuit'], designs: Object.values(DECOR).flatMap((d) => Object.values(d)), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1500, 2300, 3100] },
+    { name: 'Day 1', blurb: 'Wavy rounds and hearts', intro: 'Opening day! Bake plain wavy rounds and hearts and pack them into the boxes.',
+      time: 120, shapes: ['scallop', 'heart'], designs: [], ovens: 2, bake: 5, window: 5, drain: 0.7, deco: 0, maxNeed: 2, goals: [700, 1100, 1500] },
+    { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Put a plain cookie on the plate, then tap Pink Lace or Sprinkle Party.',
+      time: 130, shapes: ['scallop', 'heart', 'teddy'], designs: des(['scallop', 'heart', 'teddy'], ['pinkLace', 'sprinkle']), ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [900, 1400, 1900] },
+    { name: 'Day 3', blurb: 'Daisies and Choc-Dip', intro: 'New: daisy cookies and Choc-Dip. Boxes can want three now.',
+      time: 140, shapes: SHAPES4, designs: des(SHAPES4, ['pinkLace', 'sprinkle', 'chocDip']), ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1100, 1700, 2300] },
+    { name: 'Day 4', blurb: 'Choc Stripe', intro: 'New: Choc Stripe icing and a third oven. It is getting busy!',
+      time: 150, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1300, 2000, 2700] },
+    { name: 'Day 5', blurb: 'The big rush', intro: 'Every cookie is on the menu, and the ovens are faster. Good luck!',
+      time: 160, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1500, 2300, 3100] },
   ];
   const USE = [0.2, 0.15, 0.25, 0.17]; // flour, sugar, butter, milk used by one bowl of dough
   const SCOOPS = 3;
@@ -77,7 +72,7 @@
     plate: { x: 958, y: 186, w: 204 },
     bags: { x: 944, y: 318, w: 62, step: 78, rowGap: 88 },
     bin: { x: 1154, y: 610, w: 112 },
-    badge: { x: 1020, y: 680, w: 104 },
+    badge: { x: 1030, y: 668, w: 90 },
     boxes: { xs: [262, 492, 722], y: 0, w: 176 },
   };
 
@@ -172,7 +167,7 @@
     // decorating plate and icing bags
     $.plate = el(kitchen, 'plate', L.plate.x, L.plate.y, img('plate', () => Art.plate(180), L.plate.w), 'plate');
     $.plateCookie = el($.plate, 'pc', 50, -14, '');
-    const icings = [...new Set(day.designs.flatMap((dk) => Object.entries(DECOR).flatMap(([, m]) => Object.entries(m).filter(([, v]) => v === dk).map(([c]) => c))))];
+    const icings = FIN.filter((f) => day.designs.some((dk) => dk.startsWith(f + '-')));
     $.bags = {};
     icings.forEach((c, i) => {
       const col = i % 4, row = Math.floor(i / 4);
@@ -183,8 +178,8 @@
     // waste bin
     $.bin = el(kitchen, 'bin', L.bin.x, L.bin.y, img('bin', () => Art.wasteBin(130), L.bin.w), 'bin');
 
-    // placeholder baker and her tip bubble
-    el(kitchen, 'badge-baker', L.badge.x, L.badge.y, img('baker', () => Art.bakerBadge(120), L.badge.w));
+    // the baker (option A on the v3 sheet until Jaime picks) and her tip bubble
+    el(kitchen, 'badge-baker', L.badge.x, L.badge.y, img('baker', () => Bakers.girl(120), L.badge.w));
     $.tip = el(ui, 'bubble', 940, 0, '');
     $.tip.style.top = 'auto'; $.tip.style.bottom = (H - 676) + 'px'; $.tip.style.width = '200px'; $.tip.style.pointerEvents = 'none';
 
@@ -682,7 +677,7 @@
     Music.setFast(false);
     const dayCards = DAYS.map((d, i) => {
       const open = Save.open(i), st = Save.data.stars[i] || 0;
-      const icon = ['sweetheart', 'honeyTeddy', 'twinkleStar', 'mintFlower', 'chocoBiscuit'][i];
+      const icon = ['pinkLace-heart', 'sprinkle-teddy', 'chocDip-flower', 'chocStripe-heart', 'pinkLace-scallop'][i];
       return `<div class="day ${open ? '' : 'locked'}" data-day="${i}">${img(`d:${icon}`, () => Art.design(icon, 120), 78)}<b>${d.name}</b><small>${open ? d.blurb : 'Earn a star on ' + DAYS[i - 1].name}</small>
         <div class="st">${[0, 1, 2].map((n) => `<span class="${n < st ? 'on' : ''}">★</span>`).join('')}</div></div>`;
     }).join('');
@@ -690,13 +685,13 @@
       [img('t-bowl', () => Art.mixingBowl(1, 180), 120), 'Mix', 'Tap the bowl. Keep the jar topped up.'],
       [img('t-tin', () => Art.tin('heart', 'raw', 120), 84), 'Fill a tin', 'Tap a tin to fill it with dough.'],
       [img('t-oven', () => Art.oven('baking', 260), 100), 'Bake', 'Drag it to an oven. Take it out in the green!'],
-      [img('t-pipe', () => Art.pipingBag('pink', 90), 50) + img('d:pinkScallop', () => Art.design('pinkScallop', 120), 74), 'Decorate', 'Put a cookie on the plate and tap an icing bag.'],
-      [img('t-box', () => Art.orderBox('sweetheart', 1, 2, 190), 88), 'Pack', 'Drag cookies into the boxes that want them.'],
+      [img('t-pipe', () => Art.pipingBag('pinkLace', 90), 50) + img('d:pinkLace-scallop', () => Art.design('pinkLace-scallop', 120), 74), 'Decorate', 'Put a cookie on the plate and tap an icing bag.'],
+      [img('t-box', () => Art.orderBox('pinkLace-heart', 1, 2, 190), 88), 'Pack', 'Drag cookies into the boxes that want them.'],
     ].map(([pic, h, p]) => `<div class="step"><div class="pic">${pic}</div><b>${h}</b>${p}</div>`).join('');
     showScreen(`<div class="title">
-      <div class="deco-cookie" style="left:60px;top:40px;transform:rotate(-12deg)">${img('d:sweetheart', () => Art.design('sweetheart', 120), 120)}</div>
-      <div class="deco-cookie" style="left:1080px;top:150px;transform:rotate(10deg)">${img('d:twinkleStar', () => Art.design('twinkleStar', 120), 110)}</div>
-      <div class="deco-cookie" style="left:90px;top:200px;transform:rotate(8deg)">${img('d:honeyTeddy', () => Art.design('honeyTeddy', 120), 96)}</div>
+      <div class="deco-cookie" style="left:60px;top:40px;transform:rotate(-12deg)">${img('d:pinkLace-heart', () => Art.design('pinkLace-heart', 120), 120)}</div>
+      <div class="deco-cookie" style="left:1080px;top:150px;transform:rotate(10deg)">${img('d:chocStripe-heart', () => Art.design('chocStripe-heart', 120), 110)}</div>
+      <div class="deco-cookie" style="left:90px;top:200px;transform:rotate(8deg)">${img('d:sprinkle-teddy', () => Art.design('sprinkle-teddy', 120), 96)}</div>
       <h1>Cookie <span>Rush</span></h1>
       <div class="tagline">Mix, bake, decorate and pack the orders before closing time!</div>
       <div class="days">${dayCards}</div>
@@ -761,11 +756,11 @@
     const stars = S.day.goals.filter((g) => tot >= g).length;
     Save.finish(S.dayIndex, stars, tot);
     const row = (pic, label, n, pts, delay) => `<div class="score-row" style="animation-delay:${delay}s"><div>${pic}</div><div>${label} × ${n}</div><div class="v">${n * pts >= 0 ? '' : '−'}${Math.abs(n * pts)}</div></div>`;
-    const anyDeco = S.day.designs[0] || 'pinkScallop';
+    const anyDeco = S.day.designs[0] || 'pinkLace-scallop';
     const next = S.dayIndex + 1 < DAYS.length && stars > 0;
     showScreen(`<div class="veil"><div class="panel" style="width:600px">
       <h2>Closing time!</h2>
-      ${row(img('r-box', () => Art.orderBox('sweetheart', 3, 3, 190), 58), 'Boxes packed', sc.box, PTS.box, 0.2)}
+      ${row(img('r-box', () => Art.orderBox('pinkLace-heart', 3, 3, 190), 58), 'Boxes packed', sc.box, PTS.box, 0.2)}
       ${row(img(`d:${anyDeco}`, () => Art.design(anyDeco, 120), 58), 'Decorated cookies', sc.deco, PTS.deco, 0.5)}
       ${row(img('ck:scallop::', () => Art.cookie('scallop', { size: 120 }), 58), 'Plain cookies', sc.plain, PTS.plain, 0.8)}
       ${row(img('bin', () => Art.wasteBin(130), 46), 'Wasted', sc.waste, PTS.waste, 1.1)}
