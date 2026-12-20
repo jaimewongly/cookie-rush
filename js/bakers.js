@@ -43,24 +43,10 @@ const Bakers = (() => {
       ${face(20, -8, 6, 6)}`, size);
   }
 
-  // 2. a bear cub baker (a nod to the teddy cookies)
+  // 2. the bear cub baker, now on the shared mascot body (js/mascots.js): chef hat, one-piece apron with straps,
+  // and a wavy-edged biscuit in his paw. Same call and shape as before: bear(size) -> an SVG size wide, 1.36x tall.
   function bear(size = 240) {
-    const fur = '#e8ad75', light = '#fbe2c2';
-    return wrap(`
-      <path d="${blob([E(0, 60, 34, 32), E(-17, 96, 14, 10), E(17, 96, 14, 10)], 6)}" fill="${fur}" ${st()}/>
-      <path d="M-18 32 H18 V48 C28 52 32 68 28 82 C10 90 -10 90 -28 82 C-32 68 -28 52 -18 48 Z" fill="#fffaf2" ${st(4.5)}/>
-      <path d="M-28 82 C-10 90 10 90 28 82" fill="none" stroke="#6fd0a8" stroke-width="4"/>
-      <path d="M-12 56 h24 v10 a6 6 0 0 1 -6 6 h-12 a6 6 0 0 1 -6 -6z" fill="#fffaf2" ${st(3.5)}/>
-      <g transform="translate(66 40) scale(.32)">${Art.design('sprinkle-teddy', 120).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</g>
-      <path d="M-24 46 C-34 52 -42 62 -43 72 C-44 81 -33 82 -31 74 C-30 68 -27 63 -21 59 Z" fill="${fur}" ${st(4.5)}/>
-      <path d="M23 50 C33 50 44 48 52 44 C59 40 67 47 61 53 C53 60 39 62 26 62 Z" fill="${fur}" ${st(4.5)}/>
-      <g transform="translate(0 18)">
-      <path d="${blob([E(0, -26, 62, 52), C(-47, -66, 18), C(47, -66, 18)], 5)}" fill="${fur}" ${st()}/>
-      <circle cx="-47" cy="-66" r="9" fill="${light}"/><circle cx="47" cy="-66" r="9" fill="${light}"/>
-      ${chefHat(-84, 30)}
-      <ellipse cx="0" cy="2" rx="22" ry="15" fill="${light}"/>
-      <ellipse cx="0" cy="-5" rx="7" ry="5" fill="${O}"/>
-      ${face(24, -20, -6, 3)}</g>`, size);
+    return MASCOTS.build(MASCOTS.A.baker, "idle", { vb: "8.5 -2 186 253", size });
   }
 
   // 3. a fluffy lamb baker in a polka-dot kerchief
