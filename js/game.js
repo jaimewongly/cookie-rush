@@ -287,7 +287,7 @@
     const stars = g.filter((v) => total() >= v).length;
     const next = g.find((v) => total() < v);
     const left = ordersToGo();
-    $.goal.innerHTML = `<div><span style="color:#ffc94d;letter-spacing:2px">${'★'.repeat(stars)}<span style="color:#ead8cc">${'★'.repeat(3 - stars)}</span></span>&nbsp;${next ? `Next star at ${next}` : 'All three stars!'}</div><div style="color:#9a7263">${left} order${left === 1 ? '' : 's'} to go</div>`;
+    $.goal.innerHTML = `<div><span class="hi-stars">${HOUSE_ICONS.svg('star').repeat(stars)}${HOUSE_ICONS.svg('star-empty').repeat(3 - stars)}</span>&nbsp;${next ? `Next star at ${next}` : 'All three stars!'}</div><div style="color:#9a7263">${left} order${left === 1 ? '' : 's'} to go</div>`;
   }
   function renderSelection() {
     document.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel'));
@@ -709,7 +709,7 @@
       const open = Save.open(i), st = Save.data.stars[i] || 0;
       const icon = ['pinkLace-heart', 'sprinkle-teddy', 'chocDip-flower', 'chocStripe-heart', 'pinkLace-scallop'][i];
       return `<div class="day ${open ? '' : 'locked'}" data-day="${i}">${img(`d:${icon}`, () => Art.design(icon, 120), 78)}<b>${d.name}</b><small>${open ? d.blurb : 'Earn a star on ' + DAYS[i - 1].name}</small>
-        <div class="st">${[0, 1, 2].map((n) => `<span class="${n < st ? 'on' : ''}">★</span>`).join('')}</div></div>`;
+        <div class="st">${[0, 1, 2].map((n) => `<span class="${n < st ? 'on' : ''}">${HOUSE_ICONS.svg(n < st ? 'star' : 'star-empty')}</span>`).join('')}</div></div>`;
     }).join('');
     const steps = [
       [img('t-bowl', () => Art.mixingBowl(1, 180), 120), 'Mix', 'Tap the bowl to mix dough.'],
@@ -796,7 +796,7 @@
       ${row(img('bin', () => Art.wasteBin(130), 46), 'Wasted', sc.waste, PTS.waste, 1.1)}
       ${early ? `<div class="score-row" style="animation-delay:1.25s"><div><svg width="46" height="46" viewBox="0 0 34 34"><circle cx="17" cy="18" r="13" fill="#fffaf3" stroke="#9a4a32" stroke-width="3"/><path d="M17 11 V18 L22 21" fill="none" stroke="#e0577a" stroke-width="3" stroke-linecap="round"/><rect x="13" y="1.5" width="8" height="5" rx="2" fill="#9a4a32"/></svg></div><div>Time left × ${sc.time}s</div><div class="v">${sc.time * PTS.time}</div></div>` : ''}
       <div class="score-row total" style="animation-delay:1.4s"><div></div><div>Total</div><div class="v">${tot}</div></div>
-      <div class="stars">${[0, 1, 2].map((n) => `<span class="${n < stars ? 'on' : ''}">★</span>`).join('')}</div>
+      <div class="stars">${[0, 1, 2].map((n) => `<span class="${n < stars ? 'on' : ''}">${HOUSE_ICONS.svg(n < stars ? 'star' : 'star-empty')}</span>`).join('')}</div>
       <p>${stars === 3 ? 'A perfect day at the bakery!' : stars ? `Lovely work! ${S.day.goals[stars]} points for the next star.` : `So close! You need ${S.day.goals[0]} points for a star.`}</p>
       <div class="row">
         ${next ? `<div class="btn pink" id="next">Next day</div>` : ''}

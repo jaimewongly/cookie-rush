@@ -41,7 +41,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d6c4; fon
 .btn.pink { background: #f6a9b9; }
 .btn.mint { background: #98e0c0; }
 .btn.off { opacity: .45; }
-.icon-btn { width: 60px; height: 56px; padding: 0; }
+.icon-btn { width: 56px; height: 56px; padding: 0; border-radius: 50%; } /* house buttons: round */
+.hi-stars { display: inline-flex; gap: 2px; vertical-align: -0.2em; }
+.stars span .hi, .day .st .hi { width: 1em; height: 1em; }
 
 /* bake bar */
 .bar { position: absolute; height: 16px; border: 2.5px solid #9a4a32; border-radius: 10px; overflow: hidden; background: #fffaf3; }

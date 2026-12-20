@@ -253,7 +253,7 @@ Sfx.hintTap = function () {
       "font:600 15px/1.2 Fredoka,system-ui,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s";
     document.body.appendChild(el);
   }
-  el.textContent = "🔊 Tap anywhere to bring the sound back";
+  el.textContent = "Tap anywhere to bring the sound back";
   requestAnimationFrame(() => { el.style.opacity = "1"; });
   clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = "0"; }, 2600);
 };
