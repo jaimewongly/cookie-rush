@@ -1,5 +1,105 @@
 // Sound for Hazel's Cookie Rush: tiny effects and an original music-box tune,
 // all played live by the browser's synthesizer, so the game needs no audio files.
+// A tiny copy of the Sound Lab's voice (sound-lab js/synth.js), so the sounds picked there play
+// here exactly as they were heard: v.tone / v.noise / v.bell, a small soft room for the "wet"
+// echo, note names N and bell recipes INST. Everything goes into dest (the master volume), so
+// volume, mute and the limiter still apply. The room and noise are made once per audio context
+// and made again for a new one (phones rebuild the audio context after waking).
+const labVoice = (() => {
+  const kits = new WeakMap();
+  function kit(c, dest) {
+    let K = kits.get(c);
+    if (K && K.dest === dest) return K;
+    const len = Math.floor(c.sampleRate * 1.4), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    const verb = c.createConvolver(), tone = c.createBiquadFilter(), room = c.createGain();
+    verb.buffer = ir; tone.type = "lowpass"; tone.frequency.value = 5000;
+    room.connect(tone).connect(verb).connect(dest);
+    const noise = c.createBuffer(1, c.sampleRate, c.sampleRate), nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    K = { dest, room, noise };
+    kits.set(c, K);
+    return K;
+  }
+  // soft exponential envelope
+  function env(g, t, attack, dur, vol) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0002), t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, attack + 0.01));
+  }
+  function filters(c, node, o) {
+    let last = node;
+    if (o.lp) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.lp; f.Q.value = o.lpq || 0.5; last.connect(f); last = f; }
+    if (o.hp) { const f = c.createBiquadFilter(); f.type = "highpass"; f.frequency.value = o.hp; f.Q.value = 0.5; last.connect(f); last = f; }
+    return last;
+  }
+  // a voice that starts at t0; level scales the whole sound (its loudness match)
+  function voice(c, dest, t0, level) {
+    const K = kit(c, dest), dry = c.createGain(), wet = c.createGain();
+    dry.gain.value = wet.gain.value = level == null ? 1 : level;
+    dry.connect(dest); wet.connect(K.room);
+    const out = (g, w) => { g.connect(dry); if (w) { const s = c.createGain(); s.gain.value = w; g.connect(s).connect(wet); } };
+    const v = {
+      tone(o) {
+        const t = t0 + (o.at || 0), dur = o.dur || 0.2, osc = c.createOscillator(), g = c.createGain();
+        osc.type = o.type || "sine";
+        osc.frequency.setValueAtTime(o.f, t);
+        if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || dur * 0.8));
+        if (o.detune) osc.detune.value = o.detune;
+        if (o.vib) { // a little wobble: [rate Hz, depth Hz]
+          const lfo = c.createOscillator(), lg = c.createGain();
+          lfo.frequency.value = o.vib[0]; lg.gain.value = o.vib[1];
+          lfo.connect(lg).connect(osc.frequency);
+          lfo.start(t); lfo.stop(t + dur + 0.05);
+        }
+        env(g, t, o.attack || 0.006, dur, o.vol || 0.1);
+        filters(c, osc, o).connect(g);
+        out(g, o.wet);
+        osc.start(t); osc.stop(t + dur + 0.05);
+      },
+      // a burst of filtered noise whose filter sweeps from f to `to`
+      noise(o) {
+        const t = t0 + (o.at || 0), dur = o.dur || 0.1;
+        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = K.noise;
+        src.playbackRate.value = o.rate || 1;
+        f.type = o.filter || "bandpass";
+        f.frequency.setValueAtTime(o.f || 1000, t);
+        if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || dur));
+        f.Q.value = o.q || 1;
+        env(g, t, o.attack || 0.004, dur, o.vol || 0.1);
+        src.connect(f).connect(g);
+        out(g, o.wet);
+        src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+      },
+      // a few sine partials, each with its own fade: [ratio, loudness, seconds]
+      bell(o) {
+        for (const [ratio, amp, decay] of (o.parts || [[1, 1, 1]])) {
+          if (o.f * ratio > 16000) continue;
+          v.tone({ at: o.at, f: o.f * ratio, dur: decay * (o.len || 1), vol: (o.vol || 0.1) * amp, attack: o.attack || 0.003, wet: o.wet, lp: o.lp });
+        }
+      },
+    };
+    return v;
+  }
+  voice.N = {};
+  ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"].forEach((n, i) => {
+    for (let oct = 2; oct <= 8; oct++) voice.N[n + oct] = 440 * Math.pow(2, (i - 9) / 12 + (oct - 4));
+  });
+  voice.INST = {
+    glock: [[1, 1, 0.9], [2.76, 0.35, 0.25], [5.4, 0.15, 0.08]],
+    kalimba: [[1, 1, 0.7], [5.95, 0.22, 0.07], [3.01, 0.06, 0.12]],
+    marimba: [[1, 1, 0.45], [3.93, 0.3, 0.07], [9.2, 0.06, 0.025]],
+    softBell: [[1, 1, 1.6], [2.0, 0.45, 0.9], [2.99, 0.25, 0.5], [4.16, 0.12, 0.3]],
+    musicBox: [[1, 1, 1.1], [3.98, 0.12, 0.25], [6.2, 0.06, 0.09]],
+    triangle: [[1, 1, 0.9], [2.92, 0.35, 0.5], [4.71, 0.18, 0.3], [6.8, 0.08, 0.15]],
+  };
+  return voice;
+})();
+
 const Sfx = {
   ctx: null,
   muted: localStorage.getItem('cookierush.muted') === '1',
@@ -82,21 +182,45 @@ const Sfx = {
     src.connect(filt).connect(gain).connect(this.bus());
     src.start(t);
   },
+  // plays a Sound Lab recipe (sound-lab js/games/cookie-rush.js) through the master volume;
+  // level matches it to the loudness of the sound it replaced (Sfx.LAB)
+  lab(name, fn) {
+    if (this.muted) return;
+    this.wake();
+    if (!this.ctx) return;
+    fn(labVoice(this.ctx, this.bus(), this.ctx.currentTime + 0.01, this.LAB[name]));
+  },
+  LAB: { drop: 0.89, nope: 0.53, squish: 1, whisk: 0.97, sizzle: 0.5, pipe: 0.9, trash: 0.29, tick: 0.4, boxDone: 0.7 },
   pick() { this.tone(740, 0.06, { type: 'triangle', vol: 0.06 }); },
-  drop() { this.tone(520, 0.09, { type: 'sine', vol: 0.08, slideTo: 380 }); },
-  nope() { this.tone(220, 0.1, { type: 'square', vol: 0.03 }); this.tone(180, 0.12, { type: 'square', vol: 0.03, delay: 0.08 }); },
-  squish() { this.tone(200 + Math.random() * 60, 0.1, { type: 'sine', vol: 0.08, slideTo: 120 }); },
-  whisk() { for (let i = 0; i < 6; i++) this.noise(0.07, 0.04, i * 0.18, 1400 + (i % 2) * 600); },
+  // Soft Plonk: a cookie set gently on a plate
+  drop() { this.lab('drop', (v) => { v.tone({ f: 820, to: 560, glide: 0.06, dur: 0.08, vol: 0.09, attack: 0.003 }); v.noise({ f: 2400, dur: 0.025, vol: 0.05, q: 1.5, attack: 0.001 }); }); },
+  // Spoon Tok-Tok: two dull wooden knocks
+  nope() { const N = labVoice.N; this.lab('nope', (v) => [N.C6, N.A5].forEach((f, i) => v.bell({ at: i * 0.1, f, vol: 0.09, parts: labVoice.INST.marimba, len: 0.2 }))); },
+  // Dough Plop: a soft, squishy plop of dough (the pitch still wobbles a little each time)
+  squish() {
+    const k = (200 + Math.random() * 60) / 230;
+    this.lab('squish', (v) => { v.tone({ f: 600 * k, to: 950 * k, glide: 0.05, dur: 0.07, vol: 0.09, attack: 0.004 }); v.noise({ f: 1400 * k, dur: 0.05, vol: 0.06, q: 2, attack: 0.002 }); });
+  },
+  // Stir Stir Stir: round, soft stirs going round and round
+  whisk() { this.lab('whisk', (v) => { for (let i = 0; i < 4; i++) v.noise({ at: i * 0.27, f: 1200, to: 3000, glide: 0.2, dur: 0.24, vol: 0.08, q: 2, attack: 0.05 }); }); },
   pour() { this.noise(0.5, 0.03, 0, 2600); this.tone(300, 0.4, { type: 'sine', vol: 0.03, slideTo: 600 }); },
   ovenIn() { this.tone(160, 0.15, { type: 'triangle', vol: 0.08 }); this.noise(0.1, 0.04, 0.05, 800); },
   ding() { this.tone(1318, 0.5, { type: 'sine', vol: 0.06 }); this.tone(1760, 0.4, { type: 'sine', vol: 0.03, delay: 0.02 }); },
-  sizzle() { this.noise(0.5, 0.035, 0, 5000); },
-  pipe() { this.tone(500, 0.35, { type: 'sine', vol: 0.05, slideTo: 900 }); this.noise(0.3, 0.02, 0, 3000); },
+  // Hiss and Tick: a hiss with two quick timer ticks
+  sizzle() {
+    const { N, INST } = labVoice;
+    this.lab('sizzle', (v) => { v.noise({ filter: 'highpass', f: 4000, dur: 0.45, vol: 0.05, attack: 0.02 }); [0, 0.12].forEach((at) => v.bell({ at, f: N.B6, vol: 0.04, parts: INST.glock, len: 0.1 })); });
+  },
+  // Sweet Swirl: a gentle swirly slide up
+  pipe() { this.lab('pipe', (v) => v.tone({ f: labVoice.N.C5, to: labVoice.N.C6, glide: 0.3, dur: 0.35, vol: 0.06, type: 'triangle', lp: 2500, attack: 0.03, vib: [7, 12] })); },
   sparkle() { [1568, 2093, 2637].forEach((f, i) => this.tone(f, 0.15, { type: 'sine', vol: 0.04, delay: i * 0.05 })); },
   pack(i = 0) { this.tone(880 + i * 120, 0.1, { type: 'triangle', vol: 0.07 }); },
-  boxDone() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.2, { type: 'triangle', vol: 0.08, delay: i * 0.07 })); },
-  trash() { this.tone(300, 0.25, { type: 'sawtooth', vol: 0.025, slideTo: 120 }); this.noise(0.12, 0.05, 0.05, 600); },
-  tick() { this.tone(1200, 0.04, { type: 'square', vol: 0.025 }); },
+  // Shop Door Bell: the little bell over a bakery door
+  boxDone() { const N = labVoice.N; this.lab('boxDone', (v) => [0, 0.08, 0.16].forEach((at, i) => v.bell({ at, f: [N.E6, N.G6, N.C7][i], vol: 0.06, parts: labVoice.INST.triangle, len: 0.5, wet: 0.3 }))); },
+  // Aww: a gentle sad slide down
+  trash() { this.lab('trash', (v) => v.tone({ f: labVoice.N.G5, to: labVoice.N.C5, glide: 0.3, dur: 0.35, vol: 0.07, type: 'triangle', lp: 1800, attack: 0.02, vib: [5, 6] })); },
+  // Clock Tock: a soft wooden clock tick
+  tick() { this.lab('tick', (v) => v.bell({ f: labVoice.N.G6, vol: 0.06, parts: labVoice.INST.marimba, len: 0.12 })); },
   win() {
     [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.25, { type: 'triangle', vol: 0.09, delay: i * 0.09 }));
     this.tone(1568, 0.5, { type: 'sine', vol: 0.06, delay: 0.5 });
