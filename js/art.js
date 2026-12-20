@@ -290,7 +290,7 @@ const Art = (() => {
   // ---------------------------------------------------------------- designs
   const DESIGNS = {
     pinkScallop: {
-      name: 'Pink Lace', shape: 'scallop',
+      name: 'Pink lace', shape: 'scallop',
       deco: (s, d) => {
         let wavy = '';
         for (let i = 0; i <= 160; i++) {
@@ -302,15 +302,15 @@ const Art = (() => {
       },
     },
     sprinkleRound: {
-      name: 'Sprinkle Party', shape: 'scallop',
+      name: 'Sprinkle party', shape: 'scallop',
       deco: (s) => ({ body: icing(s, 7, 'white') + sprinkleField(s, 11, 11, 26) }),
     },
     lemonDots: {
-      name: 'Lemon Drop', shape: 'round',
+      name: 'Lemon drop', shape: 'round',
       deco: (s) => ({ body: icing(s, 6, 'lemon') + gridDots(s, 11, 13, 2.7, ['#ff7eb0', '#7fbcf5', '#6fd0a8', '#b896f5', '#ff9a6b']) }),
     },
     chocStripe: {
-      name: 'Choc Stripe', shape: 'round',
+      name: 'Chocolate stripe', shape: 'round',
       deco: (s) => {
         let lines = '';
         for (let x = -30; x <= 30; x += 10) lines += piped(`M${x} -40 V40`, '#ffd3e0', 2.8, '#5a3020');
@@ -323,22 +323,22 @@ const Art = (() => {
         `<path d="M0 12 C-12 4 -12 -8 -5.5 -8 C-2 -8 0 -5.5 0 -3.5 C0 -5.5 2 -8 5.5 -8 C12 -8 12 4 0 12Z" fill="${PIPE}" stroke="${PIPE_EDGE}" stroke-width="1.6" stroke-linejoin="round"/>` }),
     },
     sprinkleHeart: {
-      name: 'Confetti Heart', shape: 'heart',
+      name: 'Confetti heart', shape: 'heart',
       deco: (s) => ({ body: icing(s, 6, 'pink') + piped(shapePath(s, 9), PIPE, 2.6) + sprinkleField(s, 13, 5, 20, ['#ffffff', '#ffc94d', '#7fbcf5', '#b896f5', '#6fd0a8']) }),
     },
     honeyTeddy: {
-      name: 'Snow Teddy', shape: 'teddy',
+      name: 'Snow teddy', shape: 'teddy',
       deco: (s) => ({ body: icing(s, 3.5, 'white') + gridDots(s, 7, 10, 2.3, ['#ff7eb0', '#7fbcf5', '#ffc94d', '#6fd0a8', '#b896f5'], (x, y) => y > 3) +
         teddyFace('#6a3a24', '#6a3a24') + `<ellipse cx="-13" cy="-11" rx="3.4" ry="2.2" fill="#ffadc9"/><ellipse cx="13" cy="-11" rx="3.4" ry="2.2" fill="#ffadc9"/>` +
         dot(-20.5, -34, 3.8, '#ffadc9') + dot(20.5, -34, 3.8, '#ffadc9') }),
     },
     cocoaTeddy: {
-      name: 'Cocoa Teddy', shape: 'teddy', dough: 'cocoa',
+      name: 'Cocoa teddy', shape: 'teddy', dough: 'cocoa',
       deco: () => ({ body: teddyFace(PIPE, PIPE) + piped('M-8 8 L8 16 M8 8 L-8 16', '#ffadc9', 3) + dot(0, 12, 2.4, '#ffadc9') +
         dot(0, 23, 2.6, PIPE) + dot(0, 31, 2.6, PIPE) + dot(-20.5, -34, 3.6, '#ffadc9') + dot(20.5, -34, 3.6, '#ffadc9') }),
     },
     twinkleStar: {
-      name: 'Twinkle Star', shape: 'star',
+      name: 'Twinkle star', shape: 'star',
       deco: (s) => {
         let tips = '';
         for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; tips += dot(Math.sin(a) * 27, -Math.cos(a) * 27, 2.6, PIPE); }
@@ -346,7 +346,7 @@ const Art = (() => {
       },
     },
     mintFlower: {
-      name: 'Mint Daisy', shape: 'flower',
+      name: 'Mint daisy', shape: 'flower',
       deco: (s) => {
         let petals = '';
         for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; petals += dot(Math.sin(a) * 27, -Math.cos(a) * 27, 3, PIPE) + dot(Math.sin(a) * 18, -Math.cos(a) * 18, 1.8, PIPE); }
@@ -354,7 +354,7 @@ const Art = (() => {
       },
     },
     lavenderSwirl: {
-      name: 'Lavender Swirl', shape: 'round',
+      name: 'Lavender swirl', shape: 'round',
       deco: (s) => {
         let d = '';
         for (let i = 0; i <= 120; i++) {
@@ -365,7 +365,7 @@ const Art = (() => {
       },
     },
     chocoBiscuit: {
-      name: 'Choc-Dip Biscuit', shape: 'biscuit',
+      name: 'Chocolate dip biscuit', shape: 'biscuit',
       deco: (s, d) => {
         let b = '';
         for (const y of [-11, 11]) for (const x of [-27, -9]) b += dot(x, y, 2.5, d.dot);
@@ -380,10 +380,10 @@ const Art = (() => {
   // ---------------------------------------------------------------- v3: four shapes x four finishes
   const SET_SHAPES = ['scallop', 'heart', 'teddy', 'flower'];
   const FINISHES = {
-    sprinkle: { name: 'Sprinkle Party', bag: 'sprinkle' },
-    chocDip: { name: 'Choc-Dip', bag: 'chocDip' },
-    chocStripe: { name: 'Choc Stripe', bag: 'chocStripe' },
-    pinkLace: { name: 'Pink Lace', bag: 'pinkLace' },
+    sprinkle: { name: 'Sprinkle party', bag: 'sprinkle' },
+    chocDip: { name: 'Chocolate dip', bag: 'chocDip' },
+    chocStripe: { name: 'Chocolate stripe', bag: 'chocStripe' },
+    pinkLace: { name: 'Pink lace', bag: 'pinkLace' },
   };
   const LACE = ['#ffadc9', '#e8709a', '#d85a88'];
   function evenSprinkles(shape, inset, seed, gap = 10.5, colors = SPRINKLES, keep = () => true) {
@@ -759,13 +759,12 @@ const Art = (() => {
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 196" width="${size}" height="${f(size * 196 / 190)}"><defs>
       <pattern id="${st}" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#fff4f6"/><rect width="9" height="18" fill="#ffd8e2"/></pattern></defs>
-      <path d="M22 54 L8 24 L60 30 Z" fill="#ffd8e2" ${SW}/>
-      <path d="M168 54 L182 24 L130 30 Z" fill="#ffd8e2" ${SW}/>
       <path d="M20 54 H170 V164 Q170 174 160 174 H30 Q20 174 20 164 Z" fill="url(#${st})" ${SW}/>
-      <path d="M20 54 L36 36 H154 L170 54 Z" fill="#ffc3d2" ${SW}/>
       <rect x="38" y="64" width="114" height="88" rx="16" fill="#fffaf2" stroke="${OUT}" stroke-width="2.6"/>
       <g transform="translate(95 107) scale(.58)">${innerCookie(D.shape, D.dough, D.deco)}</g>
-      <path d="M95 36 V54" stroke="#f0675c" stroke-width="7"/>
+      <rect x="13" y="34" width="164" height="26" rx="8" fill="#ffc3d2"/>
+      <rect x="13" y="44" width="164" height="7" fill="#f0675c"/><rect x="91" y="34" width="8" height="26" fill="#f0675c"/>
+      <rect x="13" y="34" width="164" height="26" rx="8" fill="none" ${SW}/>
       <path d="M95 34 C84 20 70 26 76 36 C80 42 90 38 95 34 C100 38 110 42 114 36 C120 26 106 20 95 34Z" fill="#f0675c" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>
       <circle cx="95" cy="34" r="4.5" fill="#ff9cb0" stroke="${OUT}" stroke-width="2.2"/>
       ${pips}

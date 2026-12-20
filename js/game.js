@@ -34,11 +34,11 @@
   const DAYS = [
     { name: 'Day 1', blurb: 'Wavy rounds and hearts', intro: 'Opening day! Bake plain wavy rounds and hearts and pack them into the boxes.',
       time: 100, orders: 6, shapes: ['scallop', 'heart'], designs: [], ovens: 2, bake: 5, window: 6.5, drain: 0.7, deco: 0, maxNeed: 2, goals: [700, 1200, 1700] },
-    { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Tap a plain cookie to put it on the plate, then tap Pink Lace or Sprinkle Party.',
+    { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Tap a plain cookie to put it on the plate, then tap the pink lace or sprinkle party icing.',
       time: 130, orders: 8, shapes: ['scallop', 'heart', 'teddy'], designs: des(['scallop', 'heart', 'teddy'], ['pinkLace', 'sprinkle']), ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [1100, 1800, 2500] },
-    { name: 'Day 3', blurb: 'Daisies and Choc-Dip', intro: 'New: daisy cookies and Choc-Dip. Boxes can want three now.',
+    { name: 'Day 3', blurb: 'Daisies and chocolate dip', intro: 'New: daisy cookies and chocolate dip. Boxes can want three now.',
       time: 140, orders: 9, shapes: SHAPES4, designs: des(SHAPES4, ['pinkLace', 'sprinkle', 'chocDip']), ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1400, 2300, 3200] },
-    { name: 'Day 4', blurb: 'Choc Stripe', intro: 'New: Choc Stripe icing and a third oven. It is getting busy!',
+    { name: 'Day 4', blurb: 'Chocolate stripe', intro: 'New: chocolate stripe icing and a third oven. It is getting busy!',
       time: 150, orders: 10, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1600, 2600, 3600] },
     { name: 'Day 5', blurb: 'The big rush', intro: 'Every cookie is on the menu, and the ovens are faster. Good luck!',
       time: 160, orders: 12, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1900, 3100, 4400] },
@@ -240,7 +240,7 @@
       d.dataset.v = b.id + ':' + b.have;
       d.innerHTML = img(`box:${b.want.shape}:${b.want.design || ''}:${b.have}:${b.need}`, () => Art.orderBox(b.want, b.have, b.need, 190), L.boxes.w);
       d.setAttribute('role', 'img');
-      d.setAttribute('aria-label', `Order box: ${b.need} ${b.want.design ? Art.DESIGNS[b.want.design].name + ' ' + SHAPE_NAME[b.want.shape] : 'plain ' + SHAPE_NAME[b.want.shape]}, ${b.have} packed`);
+      d.setAttribute('aria-label', `Order box: ${b.need} ${b.want.design ? Art.DESIGNS[b.want.design].name.toLowerCase() + ' ' + SHAPE_NAME[b.want.shape] : 'plain ' + SHAPE_NAME[b.want.shape]}, ${b.have} packed`);
     });
   }
   function renderOvens(force) {
@@ -487,7 +487,7 @@
       const b = S.boxes[+a];
       if (b.want.shape !== c.shape || (b.want.design || null) !== (c.design || null)) {
         Sfx.nope(); anim($.boxes[+a], 'shake');
-        toast(b.want.design ? `This box wants ${Art.DESIGNS[b.want.design].name}` : `This box wants a plain ${SHAPE_NAME[b.want.shape]}`);
+        toast(b.want.design ? `This box wants a ${Art.DESIGNS[b.want.design].name.toLowerCase()} ${SHAPE_NAME[b.want.shape]}` : `This box wants a plain ${SHAPE_NAME[b.want.shape]}`);
         mistakeTip('Match the cookie to the picture on the box.');
         return false;
       }
