@@ -33,7 +33,7 @@
   const des = (shapes, fins) => shapes.flatMap((s) => fins.map((f) => `${f}-${s}`));
   const DAYS = [
     { name: 'Day 1', blurb: 'Wavy rounds and hearts', intro: 'Opening day! Bake plain wavy rounds and hearts and pack them into the boxes.',
-      time: 120, shapes: ['scallop', 'heart'], designs: [], ovens: 2, bake: 5, window: 5, drain: 0.7, deco: 0, maxNeed: 2, goals: [700, 1100, 1500] },
+      time: 120, shapes: ['scallop', 'heart'], designs: [], ovens: 2, bake: 5, window: 6.5, drain: 0.7, deco: 0, maxNeed: 2, goals: [600, 1000, 1400] },
     { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Put a plain cookie on the plate, then tap Pink Lace or Sprinkle Party.',
       time: 130, shapes: ['scallop', 'heart', 'teddy'], designs: des(['scallop', 'heart', 'teddy'], ['pinkLace', 'sprinkle']), ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [900, 1400, 1900] },
     { name: 'Day 3', blurb: 'Daisies and Choc-Dip', intro: 'New: daisy cookies and Choc-Dip. Boxes can want three now.',
@@ -95,7 +95,7 @@
       plate: null, piping: 0,
       boxes: [null, null, null],
       held: null,
-      tipKey: '', lastTick: -1,
+      tipKey: '', lastTick: -1, mistakeTipped: false, mistakeShowing: 0,
     };
   }
   const total = () => S.score.box * PTS.box + S.score.deco * PTS.deco + S.score.plain * PTS.plain + S.score.waste * PTS.waste;
@@ -178,7 +178,7 @@
     // waste bin
     $.bin = el(kitchen, 'bin', L.bin.x, L.bin.y, img('bin', () => Art.wasteBin(130), L.bin.w), 'bin');
 
-    // the bear cub baker (can be switched off from the pause menu) and his tip bubble
+    // the bear cub baker and his tip bubble
     el(kitchen, 'badge-baker', L.badge.x, L.badge.y, img('baker', () => Bakers.bear(120), L.badge.w));
     $.tip = el(ui, 'bubble', 940, 0, '');
     $.tip.style.top = 'auto'; $.tip.style.bottom = (H - 676) + 'px'; $.tip.style.width = '200px'; $.tip.style.pointerEvents = 'none';
@@ -188,7 +188,7 @@
 
     // top bar
     $.clock = el(ui, 'pill', 14, 14, '');
-    $.clock.style.cssText += 'width:210px;height:62px;font-size:30px;justify-content:center;';
+    $.clock.style.cssText += 'width:210px;height:62px;font-size:26px;justify-content:center;';
     $.scoreP = el(ui, 'pill', 14, 92, '');
     $.scoreP.style.cssText += 'width:210px;height:56px;font-size:26px;justify-content:center;';
     const pauseB = el(ui, 'btn icon-btn', 1060, 14, pauseIcon());
@@ -254,8 +254,9 @@
       if (!b) { d.innerHTML = ''; return; }
       if (d.dataset.v === b.id + ':' + b.have) return;
       d.dataset.v = b.id + ':' + b.have;
-      d.innerHTML = img(`box:${b.want.shape}:${b.want.design || ''}:${b.have}:${b.need}`, () => Art.orderBox(b.want, b.have, b.need, 190), L.boxes.w) +
-        `<div class="count">${b.want.design ? Art.DESIGNS[b.want.design].name : 'Plain ' + SHAPE_NAME[b.want.shape]}</div>`;
+      d.innerHTML = img(`box:${b.want.shape}:${b.want.design || ''}:${b.have}:${b.need}`, () => Art.orderBox(b.want, b.have, b.need, 190), L.boxes.w);
+      d.setAttribute('role', 'img');
+      d.setAttribute('aria-label', `Order box: ${b.need} ${b.want.design ? Art.DESIGNS[b.want.design].name + ' ' + SHAPE_NAME[b.want.shape] : 'plain ' + SHAPE_NAME[b.want.shape]}, ${b.have} packed`);
     });
   }
   function renderOvens(force) {
@@ -301,7 +302,7 @@
     const g = S.day.goals;
     const stars = g.filter((v) => total() >= v).length;
     const next = g.find((v) => total() < v);
-    $.goal.innerHTML = `<span style="color:#ffc94d;font-size:24px;letter-spacing:2px">${'★'.repeat(stars)}<span style="color:#ead8cc">${'★'.repeat(3 - stars)}</span></span>&nbsp;${next ? `Next star at ${next}` : 'All three stars!'}`;
+    $.goal.innerHTML = `<span style="color:#ffc94d;font-size:26px;letter-spacing:2px">${'★'.repeat(stars)}<span style="color:#ead8cc">${'★'.repeat(3 - stars)}</span></span>&nbsp;${next ? `Next star at ${next}` : 'All three stars!'}`;
   }
   function renderSelection() {
     document.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel'));
@@ -312,6 +313,12 @@
   }
 
   // ------------------------------------------------------------ tips from the baker
+  // Each hint is shown once ever (saved), then the bear stays quiet.
+  const Tips = {
+    data: (() => { try { return JSON.parse(localStorage.getItem('cookierush.tips')) || {}; } catch (e) { return {}; } })(),
+    seen(k) { return k === 'busy' || !!this.data[k]; },
+    mark(k) { this.data[k] = 1; try { localStorage.setItem('cookierush.tips', JSON.stringify(this.data)); } catch (e) { /* private mode */ } },
+  };
   function tip() {
     const d = S.day;
     const o = S.ovens.filter((v) => v.on);
@@ -332,8 +339,26 @@
     else if (S.bowl.scoops === 0 && S.bowl.mixing <= 0) t = ['mix', 'Tap the bowl to mix more dough.'];
     else if (cookies.some((c) => !c.design) && S.boxes.some((b) => b && b.want.design)) t = ['plate', 'Drag a plain cookie onto the plate to ice it.'];
     else if (cookies.length) t = ['pack', 'Drag cookies into the boxes that want them.'];
-    else t = ['busy', 'Keep the ovens busy!'];
-    if (t[0] !== S.tipKey) { S.tipKey = t[0]; $.tip.textContent = t[1]; $.tip.classList.remove('pop'); void $.tip.offsetWidth; $.tip.classList.add('pop'); }
+    else t = ['busy', ''];
+    if (t[0] === S.tipKey) return;
+    S.tipKey = t[0];
+    if (S.mistakeShowing > 0) return; // let a mistake tip finish first
+    if (Tips.seen(t[0])) { hideTip(); return; }
+    Tips.mark(t[0]);
+    sayTip(t[1]);
+  }
+  function sayTip(text) {
+    $.tip.textContent = text;
+    $.tip.style.display = '';
+    $.tip.classList.remove('pop'); void $.tip.offsetWidth; $.tip.classList.add('pop');
+  }
+  function hideTip() { $.tip.style.display = 'none'; }
+  // after a mistake the bear helps out, at most once a day
+  function mistakeTip(text) {
+    if (!S || S.mistakeTipped) return;
+    S.mistakeTipped = true;
+    S.mistakeShowing = 5;
+    sayTip(text);
   }
 
   // ------------------------------------------------------------ effects
@@ -429,7 +454,7 @@
   function bake(i, shape) {
     const o = S.ovens[i];
     Object.assign(o, { shape, t: 0, state: 'baking', warned: false });
-    S.tins[shape] = 'oven';
+    S.tins[shape] = 'empty'; // the tin comes straight back, ready to fill again
     Sfx.ovenIn();
     renderOvens(); renderTins();
   }
@@ -443,12 +468,12 @@
       Sfx.drop();
     } else if (o.state === 'burnt') {
       S.score.waste++;
+      mistakeTip('Burnt! Take cookies out while the needle is in the green.');
       const [x, y] = centerOf($.bin);
       floatText(x, y - 60, `${PTS.waste}`, '#e0577a');
       anim($.bin, 'pop');
       Sfx.trash();
     } else return;
-    S.tins[o.shape] = 'empty';
     Object.assign(o, { shape: null, t: 0, state: 'empty' });
     renderOvens(); renderTins(); renderSlots(); renderTop();
   }
@@ -493,6 +518,7 @@
       if (b.want.shape !== c.shape || (b.want.design || null) !== (c.design || null)) {
         Sfx.nope(); anim($.boxes[+a], 'shake');
         toast(b.want.design ? `This box wants ${Art.DESIGNS[b.want.design].name}` : `This box wants a plain ${SHAPE_NAME[b.want.shape]}`);
+        mistakeTip('Match the cookie to the picture on the box.');
         return false;
       }
       takeCookie(h);
@@ -635,6 +661,11 @@
       S.bowl.mixing -= dt;
       if (S.bowl.mixing <= 0) { S.bowl.mixing = 0; S.bowl.scoops = SCOOPS; Sfx.drop(); anim($.bowl, 'pop'); renderBowl(); }
     }
+    // a mistake tip shows for a few seconds, then the bear goes quiet again
+    if (S.mistakeShowing > 0) {
+      S.mistakeShowing -= dt;
+      if (S.mistakeShowing <= 0) { S.mistakeShowing = 0; hideTip(); }
+    }
     // icing
     if (S.piping > 0) {
       S.piping -= dt;
@@ -717,9 +748,9 @@
     const d = S.day;
     showScreen(`<div class="veil"><div class="panel" style="width:640px">
       <h2>${d.name}</h2>
-      <p style="font-size:24px;color:#9a4a32">${d.intro}</p>
+      <p style="color:#9a4a32">${d.intro}</p>
       <p>You have ${Math.floor(d.time / 60)}:${String(d.time % 60).padStart(2, '0')} until closing. Stars at ${d.goals.join(', ')} points.</p>
-      <div class="row"><div class="btn pink" id="go" style="font-size:30px;padding:10px 40px">Open the shop!</div></div>
+      <div class="row"><div class="btn pink" id="go" style="padding:10px 40px">Open the shop!</div></div>
     </div></div>`);
     document.getElementById('go').addEventListener('click', () => {
       hideScreen();
@@ -730,12 +761,6 @@
     });
   }
 
-  // the little baker can be hidden; the tips stay
-  const Baker = {
-    on: localStorage.getItem('cookierush.baker') !== 'off',
-    set(v) { this.on = v; localStorage.setItem('cookierush.baker', v ? 'on' : 'off'); document.body.classList.toggle('no-baker', !v); },
-  };
-  Baker.set(Baker.on);
   function pause() {
     if (!S || !S.playing || S.over || S.paused) return;
     S.paused = true;
@@ -743,12 +768,10 @@
     showScreen(`<div class="veil"><div class="panel" style="width:460px">
       <h2>Paused</h2><p>The ovens are waiting for you.</p>
       <div class="row" style="flex-direction:column;align-items:center">
-        <div class="btn pink" id="resume" style="width:260px;font-size:28px">Keep baking</div>
+        <div class="btn pink" id="resume" style="width:260px">Keep baking</div>
         <div class="btn" id="restart" style="width:260px">Restart day</div>
         <div class="btn" id="menu" style="width:260px">Menu</div>
-        <div class="btn" id="bakerT" style="width:260px;font-size:20px">Baker: ${Baker.on ? 'on' : 'off'}</div>
       </div></div></div>`);
-    document.getElementById('bakerT').addEventListener('click', (e) => { Baker.set(!Baker.on); e.currentTarget.textContent = 'Baker: ' + (Baker.on ? 'on' : 'off'); });
     document.getElementById('resume').addEventListener('click', () => { hideScreen(); S.paused = false; });
     document.getElementById('restart').addEventListener('click', () => dayIntro(S.dayIndex));
     document.getElementById('menu').addEventListener('click', titleScreen);
@@ -776,7 +799,7 @@
       <div class="stars">${[0, 1, 2].map((n) => `<span class="${n < stars ? 'on' : ''}">★</span>`).join('')}</div>
       <p>${stars === 3 ? 'A perfect day at the bakery!' : stars ? `Lovely work! ${S.day.goals[stars]} points for the next star.` : `So close! You need ${S.day.goals[0]} points for a star.`}</p>
       <div class="row">
-        ${next ? `<div class="btn pink" id="next" style="font-size:26px">Next day</div>` : ''}
+        ${next ? `<div class="btn pink" id="next">Next day</div>` : ''}
         <div class="btn ${next ? '' : 'pink'}" id="again">Play again</div>
         <div class="btn" id="menu">Menu</div>
       </div></div></div>`);

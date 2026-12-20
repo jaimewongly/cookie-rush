@@ -10,4 +10,4 @@ A cosy cookie-bakery rush game for the browser. Mix the dough, fill the shaped t
 - All art is drawn in code (`js/art.js`, with the Bear cub baker in `js/bakers.js`); music and sound are synthesized live (`js/audio.js`). No image or audio files in the game itself.
 
 Open `index.html` through any static server. The art style sheet is at `art/style-sheet.html`.
-The Bear cub baker can be switched off in the pause menu.
+The Bear cub baker gives each hint once, the first time you need it, then only helps after a mistake (at most once a day).
