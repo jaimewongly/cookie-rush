@@ -1,7 +1,7 @@
 // Three chibi baker options in the flat retro house style:
 // big head, flat colour, one thick warm-brown outline, dot eyes, tiny limbs.
 const Bakers = (() => {
-  const O = Art.OUT;
+  const O = '#7a4e32'; // house-style outline
   const f = (n) => Math.round(n * 10) / 10;
   const st = (w = 5) => `stroke="${O}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
   // one smooth outline around several soft-blended shapes
@@ -51,15 +51,16 @@ const Bakers = (() => {
       <path d="M-18 32 H18 V48 C28 52 32 68 28 82 C10 90 -10 90 -28 82 C-32 68 -28 52 -18 48 Z" fill="#fffaf2" ${st(4.5)}/>
       <path d="M-28 82 C-10 90 10 90 28 82" fill="none" stroke="#6fd0a8" stroke-width="4"/>
       <path d="M-12 56 h24 v10 a6 6 0 0 1 -6 6 h-12 a6 6 0 0 1 -6 -6z" fill="#fffaf2" ${st(3.5)}/>
-      <path d="${blob([K(-26, 44, -40, 56, 9)], 2)}" fill="${fur}" ${st(4.5)}/>
-      <path d="${blob([K(26, 44, 38, 40, 9)], 2)}" fill="${fur}" ${st(4.5)}/>
-      <g transform="translate(46 30) scale(.32)">${Art.design('sprinkle-teddy', 120).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</g>
+      <path d="${blob([K(-26, 62, -40, 74, 9)], 2)}" fill="${fur}" ${st(4.5)}/>
+      <path d="${blob([K(26, 62, 38, 56, 9)], 2)}" fill="${fur}" ${st(4.5)}/>
+      <g transform="translate(46 46) scale(.32)">${Art.design('sprinkle-teddy', 120).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</g>
+      <g transform="translate(0 18)">
       <path d="${blob([E(0, -26, 62, 52), C(-47, -66, 18), C(47, -66, 18)], 5)}" fill="${fur}" ${st()}/>
       <circle cx="-47" cy="-66" r="9" fill="${light}"/><circle cx="47" cy="-66" r="9" fill="${light}"/>
       ${chefHat(-84, 30)}
       <ellipse cx="0" cy="2" rx="22" ry="15" fill="${light}"/>
       <ellipse cx="0" cy="-5" rx="7" ry="5" fill="${O}"/>
-      ${face(24, -20, -6, 3)}`, size);
+      ${face(24, -20, -6, 3)}</g>`, size);
   }
 
   // 3. a fluffy lamb baker in a polka-dot kerchief

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Cookie Rush: art style sheet v3</title>
+<html><head><meta charset="utf-8"><title>Cookie Rush: art style sheet v4</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
@@ -30,10 +30,10 @@
   <div id="logo"></div>
   <div>
     <h1>Cookie <span>Rush</span></h1>
-    <div style="font-size:21px;color:#a87a68">Art style sheet v3 · the locked set (working title)</div>
+    <div style="font-size:21px;color:#a87a68">Art style sheet v4 · the locked set (working title)</div>
   </div>
 </header>
-<div class="sub">The set is locked to four shapes and four finishes, so every finish works on every shape: 16 order designs. Flat colours, one warm outline and simple evenly spaced dots. The teddy is a chunky one-piece bear with a pressed line inside its edge. Below that are three chibi baker options in the flat retro house style.</div>
+<div class="sub">The set is locked to four shapes and four finishes, so every finish works on every shape: 16 order designs. v4 changes: the teddy has only his face (no body dots, no inner line), and his icing is one simple flat shape or a tummy patch. Pink Lace has no dots. The daisy has no centre ring. The baker is the Bear cub, with his head now sitting on his shoulders.</div>
 
 <div class="card">
   <h2>The set <small>4 shapes × 4 finishes</small></h2>
@@ -41,9 +41,8 @@
 </div>
 
 <div class="card">
-  <h2>Pick a baker <small>flat retro chibi: big head, flat fills, thick warm-brown outline, dot eyes, tiny limbs</small></h2>
+  <h2>The baker <small>Bear cub, house style: one #7a4e32 outline, flat fills, dot eyes. Can be switched off in the pause menu.</small></h2>
   <div class="stage"><div class="row" id="bakers"></div></div>
-  <div class="row" id="small" style="margin-top:10px"></div>
 </div>
 
 <div class="card">
@@ -74,12 +73,9 @@
   $('grid').innerHTML = `<tr><th></th><th>Plain<small>fresh from the oven</small></th>${fins.map(([k, F]) => `<th>${F.name}<small>${Art.pipingBag(k, 34)}</small></th>`).join('')}</tr>` +
     Art.SET_SHAPES.map((s) => `<tr><td class="rowh">${NAMES[s]}</td><td>${Art.cookie(s, { size: 150 })}</td>${fins.map(([k]) => `<td>${Art.design(k + '-' + s, 150)}</td>`).join('')}</tr>`).join('');
 
-  $('bakers').innerHTML = [
-    [Bakers.girl(290), 'A. Little baker', 'a chibi girl with a bob, chef hat and pink apron'],
-    [Bakers.bear(290), 'B. Bear cub', 'a nod to the teddy cookies'],
-    [Bakers.lamb(290), 'C. Lamb', 'fluffy wool and a polka-dot kerchief'],
-  ].map(([svg, n, note]) => item(svg, n, note)).join('');
-  $('small').innerHTML = `<div class="item"><div style="display:flex;gap:26px;align-items:flex-end">${Bakers.girl(90)}${Bakers.bear(90)}${Bakers.lamb(90)}</div><span>at real game size</span></div>`;
+  $('bakers').innerHTML = item(Bakers.bear(300), 'Bear cub', 'big') +
+    item(`<div style="display:flex;align-items:flex-end;gap:14px">${Bakers.bear(78)}</div>`, 'In the kitchen', 'real game size (78 px wide)') +
+    item(`<div style="display:flex;gap:12px">${Art.design('pinkLace-teddy', 110)}${Art.design('sprinkle-teddy', 110)}${Art.design('chocStripe-teddy', 110)}</div>`, 'His cookies', 'matching face, no body dots');
 
   $('tins').innerHTML = [
     ...Art.SET_SHAPES.map((s) => item(Art.tin(s, 'raw', 140), NAMES[s] + ' tin', 'with raw dough')),

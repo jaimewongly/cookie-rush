@@ -72,7 +72,7 @@
     plate: { x: 958, y: 186, w: 204 },
     bags: { x: 944, y: 318, w: 62, step: 78, rowGap: 88 },
     bin: { x: 1154, y: 610, w: 112 },
-    badge: { x: 1030, y: 668, w: 90 },
+    badge: { x: 1040, y: 690, w: 78 },
     boxes: { xs: [262, 492, 722], y: 0, w: 176 },
   };
 
@@ -178,8 +178,8 @@
     // waste bin
     $.bin = el(kitchen, 'bin', L.bin.x, L.bin.y, img('bin', () => Art.wasteBin(130), L.bin.w), 'bin');
 
-    // the baker (option A on the v3 sheet until Jaime picks) and her tip bubble
-    el(kitchen, 'badge-baker', L.badge.x, L.badge.y, img('baker', () => Bakers.girl(120), L.badge.w));
+    // the bear cub baker (can be switched off from the pause menu) and his tip bubble
+    el(kitchen, 'badge-baker', L.badge.x, L.badge.y, img('baker', () => Bakers.bear(120), L.badge.w));
     $.tip = el(ui, 'bubble', 940, 0, '');
     $.tip.style.top = 'auto'; $.tip.style.bottom = (H - 676) + 'px'; $.tip.style.width = '200px'; $.tip.style.pointerEvents = 'none';
 
@@ -730,6 +730,12 @@
     });
   }
 
+  // the little baker can be hidden; the tips stay
+  const Baker = {
+    on: localStorage.getItem('cookierush.baker') !== 'off',
+    set(v) { this.on = v; localStorage.setItem('cookierush.baker', v ? 'on' : 'off'); document.body.classList.toggle('no-baker', !v); },
+  };
+  Baker.set(Baker.on);
   function pause() {
     if (!S || !S.playing || S.over || S.paused) return;
     S.paused = true;
@@ -740,7 +746,9 @@
         <div class="btn pink" id="resume" style="width:260px;font-size:28px">Keep baking</div>
         <div class="btn" id="restart" style="width:260px">Restart day</div>
         <div class="btn" id="menu" style="width:260px">Menu</div>
+        <div class="btn" id="bakerT" style="width:260px;font-size:20px">Baker: ${Baker.on ? 'on' : 'off'}</div>
       </div></div></div>`);
+    document.getElementById('bakerT').addEventListener('click', (e) => { Baker.set(!Baker.on); e.currentTarget.textContent = 'Baker: ' + (Baker.on ? 'on' : 'off'); });
     document.getElementById('resume').addEventListener('click', () => { hideScreen(); S.paused = false; });
     document.getElementById('restart').addEventListener('click', () => dayIntro(S.dayIndex));
     document.getElementById('menu').addEventListener('click', titleScreen);

@@ -252,16 +252,16 @@ const Art = (() => {
         return ringDots('round', 7, 18, 1.8, c) +
           `<text x="0" y="4.5" text-anchor="middle" font-family="'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif" font-weight="700" font-size="12.5" letter-spacing=".6" fill="${c}">BISCUIT</text>`;
       case 'heart': return gridDots('heart', 9, 19, 3, c);
-      case 'teddy': return `<path d="${shapePath('teddy', 4.5)}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" opacity=".7"/>` + teddyFace(c, c) + dot(-7, 11, 2.4, c) + dot(7, 11, 2.4, c) + dot(-12, 35, 2.4, c) + dot(12, 35, 2.4, c);
+      case 'teddy': return teddyFace(c, c);
       case 'star': {
         let s = dot(0, 0, 2.6, c);
         for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; s += dot(Math.sin(a) * 25, -Math.cos(a) * 25, 2.6, c); }
         return s;
       }
       case 'flower': {
-        let s = `<circle r="10" fill="none" stroke="${c}" stroke-width="2.2" stroke-dasharray="1 4.2" stroke-linecap="round"/>`;
+        let s = '';
         for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; s += dot(Math.sin(a) * 28, -Math.cos(a) * 28, 2.6, c); }
-        return s + dot(0, 0, 2.6, c);
+        return s;
       }
       case 'biscuit': {
         let s = '';
@@ -398,11 +398,22 @@ const Art = (() => {
     }
     return s;
   }
+  // the teddy's icing: one smooth flat shape that follows his silhouette with an even dough rim
+  const TEDDY_COAT = 3;
+  // a round tummy patch for the teddy
+  const tummy = (fill, edge) => `<ellipse cx="0" cy="14" rx="17" ry="15.5" fill="${fill}" stroke="${edge}" stroke-width="2.2"/>`;
   function finishBody(finish, shape, d) {
     const face = shape === 'teddy';
+    const inset = face ? TEDDY_COAT : 5;
     switch (finish) {
       case 'sprinkle':
-        return icing(shape, face ? 4.5 : 6, 'white') + evenSprinkles(shape, face ? 7 : 9.5, shape.length * 7, face ? 8.5 : 10.5, SPRINKLES, face ? (x, y) => y > -3 || Math.abs(x) > 22 && y > -34 : () => true) + (face ? teddyFace('#6a3a24', '#6a3a24') : '');
+        if (face) {
+          // a white tummy patch full of sprinkles; the face stays on the bare dough
+          const id = nid('tm');
+          return teddyFace(d.dot, d.dot) + tummy(ICING.white[0], ICING.white[1]) +
+            `<clipPath id="${id}"><ellipse cx="0" cy="14" rx="14.5" ry="13"/></clipPath><g clip-path="url(#${id})">${evenSprinkles(shape, 0, 31, 7, SPRINKLES, (x, y) => y > 0)}</g>`;
+        }
+        return icing(shape, 6, 'white') + evenSprinkles(shape, 9.5, shape.length * 7, 10.5, SPRINKLES);
       case 'chocDip': {
         // the bottom of the cookie dipped in chocolate, with a few sprinkles on the dip
         let wave = 'M-70 5';
@@ -417,16 +428,17 @@ const Art = (() => {
       case 'chocStripe': {
         let stripes = '';
         for (let x = -48; x <= 48; x += 11) stripes += `<rect x="${x - 2.4}" y="-60" width="4.8" height="120" fill="#ffadc9"/>`;
-        return icing(shape, face ? 4 : 5, 'cocoa') + clipTo(shape, face ? 5 : 6, stripes) + (face ? teddyFace('#fffaf2', '#fffaf2') : '');
+        if (face) {
+          // stripes on the body only, so his face reads clearly on plain chocolate
+          const id = nid('tb');
+          return icing(shape, inset, 'cocoa') + `<clipPath id="${id}"><rect x="-60" y="-1" width="120" height="70"/></clipPath><g clip-path="url(#${id})">${clipTo(shape, inset + 1, stripes)}</g>` + teddyFace('#fffaf2', '#fffaf2');
+        }
+        return icing(shape, inset, 'cocoa') + clipTo(shape, inset + 1, stripes);
       }
-      case 'pinkLace': {
-        let lace = `<path d="${shapePath(shape, face ? 4 : 5)}" fill="${LACE[0]}" stroke="${LACE[2]}" stroke-width="2.4" stroke-linejoin="round"/>`;
-        lace += `<path d="${shapePath(shape, face ? 8 : 10)}" fill="none" stroke="${LACE[1]}" stroke-width="2.4" stroke-dasharray="0.1 6" stroke-linecap="round"/>`;
-        if (face) lace += teddyFace('#a33d62', '#a33d62') + dot(-7, 12, 2.6, LACE[1]) + dot(7, 12, 2.6, LACE[1]);
-        else if (shape === 'flower') { for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; lace += dot(Math.sin(a) * 25, -Math.cos(a) * 25, 3, LACE[1]); } lace += `<circle r="9" fill="${LACE[1]}"/>`; }
-        else { lace += ringDots('round', 26, 8, 2.6, LACE[1]) + dot(0, 0, 4, LACE[1]); }
-        return lace;
-      }
+      case 'pinkLace':
+        // all pink with a darker pink outline: no dots
+        return `<path d="${shapePath(shape, inset)}" fill="${LACE[0]}" stroke="${LACE[2]}" stroke-width="2.4" stroke-linejoin="round"/>` +
+          (face ? teddyFace('#a33d62', '#a33d62') : '');
     }
     return '';
   }
