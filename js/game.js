@@ -56,7 +56,6 @@
   const SHAPE_NAME = { scallop: 'wavy round', heart: 'heart', teddy: 'teddy', flower: 'daisy' };
   const ICING_NAME = { pinkLace: 'pink lace', sprinkle: 'sprinkle party', chocDip: 'chocolate dip', chocStripe: 'chocolate stripe' };
   const des = (shapes, fins) => shapes.flatMap((s) => fins.map((f) => `${f}-${s}`));
-  const SCOOPS = 3;
   const PTS = { box: 200, deco: 100, plain: 50, waste: -40 };
 
   // ------------------------------------------------------------ the shift (the whole game)
@@ -66,16 +65,22 @@
   const ENDLESS = { hearts: 3, first: 2, early: 3, perLevel: 4, speedFrom: 5, open1: 2, shrinkFrom: 3,
     p0: 80, p1: 22, pIced: 12, shrink: 0.95, stagger: 10, p2: 0.2, grow2: 0.04, grow3: 0.07, max3: 0.35, iced0: 0.3, growIced: 0.04 };
   const START = { shapes: ['heart', 'scallop'], icings: ['pinkLace'], ovens: 2 };
-  const UNLOCKS = { 2: { shapes: ['teddy'] }, 3: { icings: ['sprinkle'], ovens: 3 }, 4: { shapes: ['flower'] }, 5: { icings: ['chocDip'] }, 6: { icings: ['chocStripe'] } };
-  const LAST_UNLOCK = Math.max(...Object.keys(UNLOCKS).map(Number));
+  // ...and later levels hand the baker upgrades between the speed-ups, so you get better as it gets harder
+  const UNLOCKS = { 2: { shapes: ['teddy'] }, 3: { icings: ['sprinkle'], ovens: 3 }, 4: { shapes: ['flower'] }, 5: { icings: ['chocDip'] }, 6: { icings: ['chocStripe'] },
+    7: { scoops: 5 }, 9: { plates: 2 }, 11: { ovenUp: true }, 13: { pipe: 0.45 } };
+  const LAST_UNLOCK = 6;   // the kitchen is fully open after this level (quick levels until then)
   function kitchenAt(level) {
-    const k = { shapes: [...START.shapes], icings: [...START.icings], ovens: START.ovens };
+    const k = { shapes: [...START.shapes], icings: [...START.icings], ovens: START.ovens, scoops: 3, plates: 1, ovenUp: false, pipe: 0.9 };
     for (let l = 2; l <= level; l++) {
       const u = UNLOCKS[l];
       if (!u) continue;
       if (u.shapes) k.shapes.push(...u.shapes);
       if (u.icings) k.icings.push(...u.icings);
       if (u.ovens) k.ovens = u.ovens;
+      if (u.scoops) k.scoops = u.scoops;
+      if (u.plates) k.plates = u.plates;
+      if (u.ovenUp) k.ovenUp = true;
+      if (u.pipe) k.pipe = u.pipe;
     }
     return k;
   }
@@ -86,8 +91,9 @@
   function endlessDay(level) {
     const k = kitchenAt(level), s = Math.max(0, level - ENDLESS.speedFrom);
     return { name: 'Endless', endless: true, level, time: Infinity, orders: Infinity,
-      shapes: k.shapes, icings: k.icings, designs: des(k.shapes, k.icings), ovens: k.ovens,
-      bake: Math.max(2.4, 4.4 - 0.2 * s), window: Math.max(3.6, 6.5 - 0.3 * s) };
+      shapes: k.shapes, icings: k.icings, designs: des(k.shapes, k.icings), ovens: k.ovens, scoops: k.scoops, plates: k.plates, pipe: k.pipe,
+      // better ovens: bake a fifth faster, and stay in the green a second and a half longer
+      bake: Math.max(2.4, 4.4 - 0.2 * s) * (k.ovenUp ? 0.8 : 1), window: Math.max(3.6, 6.5 - 0.3 * s) + (k.ovenUp ? 1.5 : 0) };
   }
   function endlessOrder(level) {
     const k = level - 1, r = Math.random();
@@ -100,7 +106,7 @@
   // the guided first order: one pink lace heart, quick ovens, one oven
   function tutorialDay() {
     return { name: 'How to play', tutorial: true, time: Infinity, orders: 1, shapes: ['heart', 'scallop'], icings: ['pinkLace'],
-      designs: des(['heart', 'scallop'], ['pinkLace']), ovens: 1, bake: 2.2, window: 9 };
+      designs: des(['heart', 'scallop'], ['pinkLace']), ovens: 1, scoops: 3, plates: 1, pipe: 0.9, bake: 2.2, window: 9 };
   }
 
   // ------------------------------------------------------------ saved progress
@@ -155,7 +161,7 @@
       tins: Object.fromEntries(day.shapes.map((s) => [s, 'empty'])),
       ovens: [0, 1, 2].map((i) => ({ on: i < day.ovens, shape: null, t: 0, state: 'empty', warned: false })),
       slots: Array(10).fill(null),
-      plate: null, piping: 0,
+      plates: Array.from({ length: day.plates }, () => ({ c: null, piping: 0, design: null })),
       boxes: [null, null, null], ordersLeft: day.orders,
       held: null,
       tipKey: '', mistakeTipped: false, mistakeShowing: 0,
@@ -207,7 +213,9 @@
     });
 
     // mixing bowl
-    $.bowl = el(kitchen, 'bowl', L.bowl.x, L.bowl.y, '', 'bowl');
+    const big = day.scoops > 3;
+    $.bowlW = big ? 214 : L.bowl.w;
+    $.bowl = el(kitchen, 'bowl', L.bowl.x - (big ? 16 : 0), L.bowl.y - (big ? 22 : 0), '', 'bowl');
     $.bowlBadge = el(ui, 'badge ok', L.bowl.x + 150, L.bowl.y - 6, '');
     el(ui, 'tag', L.bowl.x + L.bowl.w / 2, L.bowl.y + 150, 'Mixing bowl').style.pointerEvents = 'none';
 
@@ -219,8 +227,14 @@
     });
 
     // decorating plate and icing bags
-    $.plate = el(kitchen, 'plate', L.plate.x, L.plate.y, img('plate', () => Art.plate(180), L.plate.w), 'plate');
-    $.plateCookie = el($.plate, 'pc', 50, -14, '');
+    // one decorating plate, or two side by side once the second plate is earned
+    const PL = S.plates.length === 1 ? [{ x: L.plate.x, y: L.plate.y, w: L.plate.w }] : [{ x: 938, y: L.plate.y + 18, w: 162 }, { x: 1104, y: L.plate.y + 18, w: 162 }];
+    $.plates = PL.map((p, i) => {
+      const d = el(kitchen, 'plate', p.x, p.y, img('plate', () => Art.plate(180), p.w), `plate:${i}`);
+      const cs = Math.round(104 * p.w / L.plate.w);
+      const pc = el(d, 'pc', (p.w - cs) / 2, -14 * p.w / L.plate.w, '');
+      return { d, pc, cs };
+    });
     const icings = FIN.filter((f) => day.designs.some((dk) => dk.startsWith(f + '-')));
     $.bags = {};
     icings.forEach((c, i) => {
@@ -236,6 +250,8 @@
     };
     (day.newShapes || []).forEach((s) => flag(`tin:${s}`, $.tins[s], L.tins.w));
     (day.newIcings || []).forEach((c) => $.bags[c] && flag(`bag:${c}`, $.bags[c], L.bags.w));
+    if (day.newBowl) flag('bowl', $.bowl, $.bowlW);
+    if (day.newPlate) flag(`plate:${S.plates.length - 1}`, $.plates[S.plates.length - 1].d, 162);
 
     // waste bin
     $.bin = el(kitchen, 'bin', L.bin.x, L.bin.y, img('bin', () => Art.wasteBin(130), L.bin.w), 'bin');
@@ -298,9 +314,9 @@
     S.slots.forEach((c, i) => { $.slots[i].innerHTML = c ? cookieImg(c, 104) : ''; });
   }
   function renderBowl() {
-    const level = S.bowl.mixing > 0 ? 0.4 : S.bowl.scoops / SCOOPS;
+    const level = S.bowl.mixing > 0 ? Math.max(0.4, S.bowl.scoops / S.day.scoops) : S.bowl.scoops / S.day.scoops;
     const lv = Math.round(level * 3) / 3;
-    $.bowl.innerHTML = img(`bowl:${lv}`, () => Art.mixingBowl(lv, 180), L.bowl.w);
+    $.bowl.innerHTML = img(`bowl:${lv}`, () => Art.mixingBowl(lv, 180), $.bowlW);
     $.bowl.classList.toggle('wobble', S.bowl.mixing > 0);
     $.bowlBadge.textContent = S.bowl.scoops;
     $.bowlBadge.style.display = S.bowl.scoops > 0 ? 'flex' : 'none';
@@ -314,12 +330,14 @@
     }
   }
   function renderPlate() {
-    $.plateCookie.innerHTML = S.plate ? cookieImg(S.plate, 104) : '';
-    $.plate.classList.toggle('wobble', S.piping > 0);
-    const plain = S.plate && !S.plate.design;
+    S.plates.forEach((p, i) => {
+      const v = $.plates[i];
+      v.pc.innerHTML = p.c ? cookieImg(p.c, v.cs) : '';
+      v.d.classList.toggle('wobble', p.piping > 0);
+    });
     for (const [c, d] of Object.entries($.bags)) {
-      const ok = plain && S.day.designs.includes((DECOR[S.plate.shape] || {})[c]);
-      d.classList.toggle('glow', !!ok);
+      const ok = S.plates.some((p) => p.c && !p.c.design && p.piping <= 0 && S.day.designs.includes((DECOR[p.c.shape] || {})[c]));
+      d.classList.toggle('glow', ok);
     }
   }
   function renderBoxes() {
@@ -405,14 +423,16 @@
     setTimeout(() => {
       if (!S || S.over) return;
       if (u) {
-        Object.assign(S.day, { shapes: next.shapes, icings: next.icings, designs: next.designs, ovens: next.ovens, newShapes: u.shapes || [], newIcings: u.icings || [] });
+        Object.assign(S.day, { shapes: next.shapes, icings: next.icings, designs: next.designs, ovens: next.ovens, scoops: next.scoops, pipe: next.pipe,
+          newShapes: u.shapes || [], newIcings: u.icings || [], newBowl: !!u.scoops, newPlate: !!u.plates });
+        while (S.plates.length < next.plates) S.plates.push({ c: null, piping: 0, design: null });
         next.shapes.forEach((s) => { if (!(s in S.tins)) S.tins[s] = 'empty'; });
         S.ovens.forEach((o, i) => { o.on = i < next.ovens; });
         S.held = null; press = null; hideGhost();
         build();
         S.newUntil = S.elapsed + 30;
         S.tipKey = ''; S.mistakeShowing = 0; hideTip();
-        toast(`Level ${E.level}! New: ${unlockText(u)}`);
+        toast(`Level ${E.level}! ${u.shapes || u.icings ? 'New' : 'Upgrade'}: ${unlockText(u)}`);
       } else toast(`Level ${E.level}! Faster ovens, busier customers`);
       Sfx.win();
       fillBoxes();   // (level 2 opens the third box)
@@ -422,6 +442,10 @@
   function unlockText(u) {
     const bits = [...(u.shapes || []).map((s) => `${SHAPE_NAME[s]} cookies`), ...(u.icings || []).map((c) => `${ICING_NAME[c]} icing`)];
     if (u.ovens) bits.push('a third oven');
+    if (u.scoops) bits.push(`a big bowl (${u.scoops} scoops)`);
+    if (u.plates) bits.push('a second icing plate');
+    if (u.ovenUp) bits.push('better ovens, longer in the green');
+    if (u.pipe) bits.push('quick icing');
     return bits.join(' and ');
   }
   // endless: a customer gave up waiting
@@ -452,7 +476,7 @@
     document.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel'));
     const h = S.held;
     if (!h) return;
-    const n = h.type === 'tin' ? $.tins[h.shape] : h.from === 'plate' ? $.plate : $.slots[h.i];
+    const n = h.type === 'tin' ? $.tins[h.shape] : h.from === 'plate' ? $.plates[h.p].d : $.slots[h.i];
     if (n) n.classList.add('sel');
   }
 
@@ -476,12 +500,12 @@
     else if (o.some((v) => v.state === 'baking' && v.t > d.bake + d.window * 0.55)) t = ['burn', 'Quick, a batch is about to burn!'];
     else if (o.some((v) => v.state === 'baked')) t = ['baked', 'Ding! Tap the glowing oven to take them out.'];
     else if (o.some((v) => v.state === 'burnt')) t = ['burnt', 'Oh no! Tap the smoky oven to clear it.'];
-    else if (S.plate && !S.plate.design && Object.keys($.bags).length) t = ['ice', 'Tap a glowing icing bag to decorate.'];
-    else if (S.plate && S.plate.design && S.piping <= 0) t = ['plateBox', 'Pretty! Tap it to send it to its box.'];
+    else if (S.plates.some((p) => p.c && !p.c.design && p.piping <= 0) && Object.keys($.bags).length) t = ['ice', 'Tap a glowing icing bag to decorate.'];
+    else if (S.plates.some((p) => p.c && p.c.design && p.piping <= 0)) t = ['plateBox', 'Pretty! Tap it to send it to its box.'];
     else if (cookies.some((c) => S.boxes.some((b) => b && !b.leaving && b.want.shape === c.shape && (b.want.design || null) === (c.design || null)))) t = ['pack2', 'Tap a cookie to send it to its box.'];
     else if (anyRaw && o.some((v) => v.state === 'empty')) t = ['toOven2', 'Tap a dough tin to pop it in the oven.'];
     else if (S.bowl.scoops > 0 && d.shapes.some((s) => S.tins[s] === 'empty')) t = ['fill', 'Tap a tin that matches a box to fill it.'];
-    else if (S.bowl.scoops === 0 && S.bowl.mixing <= 0) t = ['mix', 'Tap the bowl to mix more dough.'];
+    else if (S.bowl.scoops === 0 && S.bowl.mixing <= 0) t = ['mix', 'Tap the bowl to mix more dough. You can top it up any time.'];
     else if (cookies.some((c) => !c.design) && S.boxes.some((b) => b && b.want.design)) t = ['plate2', 'Tap a plain cookie to put it on the plate, then tap an icing.'];
     else if (cookies.length) t = ['pack2', 'Tap a cookie to send it to its box.'];
     else t = ['busy', ''];
@@ -565,7 +589,8 @@
   // ------------------------------------------------------------ actions
   function mix() {
     if (S.bowl.mixing > 0) return;
-    if (S.bowl.scoops > 0) { toast('The bowl still has dough: tap a tin to use it'); anim($.bowl, 'shake'); return; }
+    // top the bowl back up to full, whatever's left in it
+    if (S.bowl.scoops >= S.day.scoops) { Sfx.nope(); toast('The bowl is full: tap a tin to use the dough'); anim($.bowl, 'shake'); return; }
     S.bowl.mixing = 1.3;
     Sfx.whisk();
     renderBowl();
@@ -574,13 +599,14 @@
     if (S.bowl.scoops <= 0) {
       Sfx.nope(); anim($.bowl, 'shake');
       toast(S.bowl.mixing > 0 ? 'Mixing… nearly ready!' : 'Mix some dough first: tap the bowl');
-      return;
+      return false;
     }
     S.bowl.scoops--;
     S.tins[s] = 'raw';
     Sfx.squish();
     anim($.tins[s], 'pop');
     renderBowl(); renderTins();
+    return true;
   }
   function bake(i, shape) {
     const o = S.ovens[i];
@@ -609,25 +635,33 @@
     renderOvens(); renderTins(); renderSlots(); renderTop();
   }
   function decorate(c) {
-    if (S.piping > 0) return;
-    if (!S.plate) { Sfx.nope(); toast('Tap a plain cookie to put it on the plate first'); anim($.bags[c], 'shake'); anim($.plate, 'shake'); return; }
-    if (S.plate.design) { Sfx.nope(); toast('That one is already decorated!'); return; }
-    const design = (DECOR[S.plate.shape] || {})[c];
-    if (!design || !S.day.designs.includes(design)) {
+    const plain = S.plates.map((p, i) => i).filter((i) => S.plates[i].c && !S.plates[i].c.design && S.plates[i].piping <= 0);
+    if (!plain.length) {
+      if (S.plates.some((p) => p.piping > 0)) return;
       Sfx.nope(); anim($.bags[c], 'shake');
-      toast(`That icing isn't for a ${SHAPE_NAME[S.plate.shape]} cookie`);
+      if (S.plates.some((p) => p.c)) toast('That one is already decorated!');
+      else { toast('Tap a plain cookie to put it on the plate first'); $.plates.forEach((v) => anim(v.d, 'shake')); }
       return;
     }
-    S.piping = 0.9;
-    S.pipingDesign = design;
+    const fits = plain.filter((i) => S.day.designs.includes((DECOR[S.plates[i].c.shape] || {})[c]));
+    if (!fits.length) {
+      Sfx.nope(); anim($.bags[c], 'shake');
+      toast(`That icing isn't for a ${SHAPE_NAME[S.plates[plain[0]].c.shape]} cookie`);
+      return;
+    }
+    // two plates that both fit: ice the one whose cookie a box is waiting for
+    const wanted = (i) => S.boxes.some((b) => b && !b.leaving && b.want.design === DECOR[S.plates[i].c.shape][c]);
+    const p = S.plates[fits.find(wanted) ?? fits[0]];
+    p.piping = S.day.pipe;
+    p.design = DECOR[p.c.shape][c];
     Sfx.pipe();
     renderPlate();
   }
   function takeCookie(h) {
-    if (h.from === 'plate') { const c = S.plate; S.plate = null; renderPlate(); return c; }
+    if (h.from === 'plate') { const p = S.plates[h.p], c = p.c; p.c = null; renderPlate(); return c; }
     const c = S.slots[h.i]; S.slots[h.i] = null; renderSlots(); return c;
   }
-  function peekCookie(h) { return h.from === 'plate' ? S.plate : S.slots[h.i]; }
+  function peekCookie(h) { return h.from === 'plate' ? S.plates[h.p].c : S.slots[h.i]; }
 
   // can the held thing go to target k?
   function canDrop(h, k) {
@@ -635,7 +669,7 @@
     if (h.type === 'tin') return t === 'oven' && S.ovens[+a].on && S.ovens[+a].state === 'empty';
     if (t === 'box') return !!S.boxes[+a] && !S.boxes[+a].leaving;
     if (t === 'bin') return true;
-    if (t === 'plate') return h.from !== 'plate' && !S.plate && S.piping <= 0 && Object.keys($.bags).length > 0;
+    if (t === 'plate') return h.from !== 'plate' && !!S.plates[+a] && !S.plates[+a].c && Object.keys($.bags).length > 0;
     if (t === 'slot') return !S.slots[+a] && !(h.from === 'slot' && h.i === +a);
     return false;
   }
@@ -690,7 +724,7 @@
       renderTop();
       return true;
     }
-    if (t === 'plate') { S.plate = takeCookie(h); Sfx.drop(); anim($.plate, 'pop'); renderPlate(); return true; }
+    if (t === 'plate') { S.plates[+a].c = takeCookie(h); Sfx.drop(); anim($.plates[+a].d, 'pop'); renderPlate(); return true; }
     if (t === 'slot') { S.slots[+a] = takeCookie(h); Sfx.drop(); renderSlots(); return true; }
     return false;
   }
@@ -715,11 +749,12 @@
     }
     const c = peekCookie(h);
     if (!c) return;
-    const src = h.from === 'plate' ? $.plate : $.slots[h.i];
+    const src = h.from === 'plate' ? $.plates[h.p].d : $.slots[h.i];
     const bi = S.boxes.findIndex((b) => b && !b.leaving && b.want.shape === c.shape && (b.want.design || null) === (c.design || null));
     if (bi >= 0) { fly(cookieImg(c, 90), src, $.boxes[bi]); drop(h, `box:${bi}`); return; }
     const icable = !c.design && Object.keys($.bags).length && S.day.designs.some((k) => k.endsWith('-' + c.shape));
-    if (h.from === 'slot' && icable && !S.plate && S.piping <= 0) { fly(cookieImg(c, 90), src, $.plate); drop(h, 'plate'); return; }
+    const fp = S.plates.findIndex((p) => !p.c);
+    if (h.from === 'slot' && icable && fp >= 0) { fly(cookieImg(c, 90), src, $.plates[fp].d); drop(h, `plate:${fp}`); return; }
     // nothing wants the plate cookie yet: it goes back on the shelf
     const free = h.from === 'plate' ? S.slots.indexOf(null) : -1;
     if (free >= 0) { fly(cookieImg(c, 90), src, $.slots[free]); drop(h, `slot:${free}`); return; }
@@ -771,7 +806,7 @@
     if (S.held) {
       const h = S.held;
       if (k && canDrop(h, k)) { S.held = null; drop(h, k); renderSelection(); tip(); return; }
-      const same = k && ((h.type === 'tin' && k === `tin:${h.shape}`) || (h.from === 'plate' && k === 'plate') || (h.from === 'slot' && k === `slot:${h.i}`));
+      const same = k && ((h.type === 'tin' && k === `tin:${h.shape}`) || (h.from === 'plate' && k === `plate:${h.p}`) || (h.from === 'slot' && k === `slot:${h.i}`));
       S.held = null;
       renderSelection();
       if (same) return;
@@ -782,11 +817,12 @@
     const [t, a] = k.split(':');
     if (t === 'bowl') mix();
     else if (t === 'tin') {
-      if (S.tins[a] === 'empty') fillTin(a);
+      // one tap fills the tin and, if an oven is free, pops it straight in
+      if (S.tins[a] === 'empty') { if (fillTin(a) && S.ovens.some((o) => o.on && o.state === 'empty')) autoSend({ type: 'tin', shape: a }); }
       else if (S.tins[a] === 'raw') pick({ type: 'tin', shape: a }, e, img(`tin:${a}:raw`, () => Art.tin(a, 'raw', 120), 90));
     } else if (t === 'oven') takeOut(+a);
     else if (t === 'slot' && S.slots[+a]) pick({ type: 'cookie', from: 'slot', i: +a }, e, cookieImg(S.slots[+a], 110));
-    else if (t === 'plate' && S.plate && S.piping <= 0) pick({ type: 'cookie', from: 'plate' }, e, cookieImg(S.plate, 110));
+    else if (t === 'plate' && S.plates[+a] && S.plates[+a].c && S.plates[+a].piping <= 0) pick({ type: 'cookie', from: 'plate', p: +a }, e, cookieImg(S.plates[+a].c, 110));
     else if (t === 'bag') decorate(a);
     tip();
   });
@@ -843,7 +879,7 @@
     // mixing
     if (S.bowl.mixing > 0) {
       S.bowl.mixing -= dt;
-      if (S.bowl.mixing <= 0) { S.bowl.mixing = 0; S.bowl.scoops = SCOOPS; Sfx.drop(); anim($.bowl, 'pop'); renderBowl(); }
+      if (S.bowl.mixing <= 0) { S.bowl.mixing = 0; S.bowl.scoops = S.day.scoops; Sfx.drop(); anim($.bowl, 'pop'); renderBowl(); }
     }
     // a mistake tip shows for a few seconds, then the bear goes quiet again
     if (S.mistakeShowing > 0) {
@@ -851,16 +887,17 @@
       if (S.mistakeShowing <= 0) { S.mistakeShowing = 0; hideTip(); }
     }
     // icing
-    if (S.piping > 0) {
-      S.piping -= dt;
-      if (S.piping <= 0) {
-        S.piping = 0;
-        S.plate = { shape: S.plate.shape, design: S.pipingDesign };
+    S.plates.forEach((p, i) => {
+      if (p.piping <= 0) return;
+      p.piping -= dt;
+      if (p.piping <= 0) {
+        p.piping = 0;
+        p.c = { shape: p.c.shape, design: p.design };
         Sfx.sparkle();
-        anim($.plate, 'pop');
+        anim($.plates[i].d, 'pop');
         renderPlate();
       }
-    }
+    });
     // ovens
     S.ovens.forEach((o, i) => {
       if (o.state !== 'baking' && o.state !== 'baked') return;
@@ -895,15 +932,16 @@
     const o = S.ovens[0], slot = S.slots.findIndex(Boolean);
     if (S.score.box) return ['done', null, 'Order packed!'];
     if (!S.tutorial.read) return ['order', 'box:0', 'A customer wants a pink lace heart. Tap their box.'];
-    if (S.plate && S.plate.design && S.piping <= 0) return ['pack', 'plate', 'Pretty! Tap it to pack the box.'];
-    if (S.piping > 0) return ['piping', null, 'Icing…'];
-    if (S.plate) return ['ice', 'bag:pinkLace', 'Tap the pink lace icing.'];
+    const pl = S.plates[0];
+    if (pl.c && pl.c.design && pl.piping <= 0) return ['pack', 'plate:0', 'Pretty! Tap it to pack the box.'];
+    if (pl.piping > 0) return ['piping', null, 'Icing…'];
+    if (pl.c) return ['ice', 'bag:pinkLace', 'Tap the pink lace icing.'];
     if (slot >= 0) return ['plate', `slot:${slot}`, 'Tap the cookie to put it on the plate.'];
     if (o.state === 'baked') return ['take', 'oven:0', 'Ding! Tap the oven while the needle is in the green.'];
     if (o.state === 'burnt') return ['burnt', 'oven:0', 'Burnt! Tap the oven to clear it.'];
     if (o.state === 'baking') return ['wait', null, 'Baking…'];
     if (S.tins.heart === 'raw') return ['bake', 'tin:heart', 'Tap the tin to bake it.'];
-    if (S.bowl.scoops > 0) return ['fill', 'tin:heart', 'It wants a heart: tap the heart tin.'];
+    if (S.bowl.scoops > 0) return ['fill', 'tin:heart', 'It wants a heart: tap the heart tin to bake one.'];
     if (S.bowl.mixing > 0) return ['mixing', null, 'Mixing…'];
     return ['mix', 'bowl', 'Tap the bowl to mix some dough.'];
   }
@@ -911,7 +949,7 @@
   function coach() {
     if (!$.coach) return;
     const [key, target, words] = coachStep();
-    const at = target || ({ wait: 'oven:0', piping: 'plate', mixing: 'bowl' })[key];
+    const at = target || ({ wait: 'oven:0', piping: 'plate:0', mixing: 'bowl' })[key];
     const sig = key + ':' + at;
     if (sig === S.coachKey) return;
     S.coachKey = sig;
@@ -982,8 +1020,8 @@
     const best = Save.endless(), first = !Save.tutorialDone();
     const steps = [
       [img('t-bowl', () => Art.mixingBowl(1, 180), 120), 'Mix', 'Tap the bowl to mix dough.'],
-      [img('t-tin', () => Art.tin('heart', 'raw', 120), 84), 'Fill a tin', 'Pick the tin the box wants.'],
-      [img('t-oven', () => Art.oven('baking', 260), 100), 'Bake', 'Take it out in the green!'],
+      [img('t-tin', () => Art.tin('heart', 'raw', 120), 84), 'Bake', 'Tap the tin the box wants: it goes in the oven.'],
+      [img('t-oven', () => Art.oven('baking', 260), 100), 'Take out', 'Tap the oven in the green!'],
       [img('t-pipe', () => Art.pipingBag('pinkLace', 90), 50) + img('d:pinkLace-scallop', () => Art.design('pinkLace-scallop', 120), 74), 'Decorate', 'Plate a plain cookie, then tap an icing.'],
       [img('t-box', () => Art.orderBox('pinkLace-heart', 1, 2, 190), 88), 'Pack', 'Fill each box before its bar runs out.'],
     ].map(([pic, h, p]) => `<div class="step"><div class="pic">${pic}</div><b>${h}</b>${p}</div>`).join('');
