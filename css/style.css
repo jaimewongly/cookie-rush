@@ -133,6 +133,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d6c4; fon
 #turn { display: none; }
 @media (orientation: portrait) and (max-width: 760px) {
   #turn { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 14px 18px; background: #9a4a32; color: #fffaf3; font: 500 17px "Fredoka", sans-serif; align-items: center; justify-content: center; gap: 10px; }
+  #wake-hint { bottom: 78px !important; } /* the sound hint sits above the turn-your-phone bar, not on it */
 }
 
 /* a tapped tin or cookie flying to its oven, box or plate */

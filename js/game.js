@@ -1085,7 +1085,7 @@
       ${row(img('ck:scallop::', () => Art.cookie('scallop', { size: 120 }), 58), 'Plain cookies', sc.plain, PTS.plain, 0.8)}
       ${row(img('bin', () => Art.wasteBin(130), 46), 'Wasted', sc.waste, PTS.waste, 1.1)}
       <div class="score-row total" style="animation-delay:1.4s"><div></div><div>Total</div><div class="v">${tot}</div></div>
-      <p>${isNew ? (before.score ? `A new best! Your old best was ${before.score}.` : 'Your first score! Can you beat it?') : `Your best is level ${before.level}, ${before.score} points.`}</p>
+      <p>${isNew ? (before.score ? `A new best! Your old best was ${before.score}.` : 'Your first score! Can you beat it?') : before.score ? `Your best is level ${before.level}, ${before.score} points.` : ''}</p>
       <div class="row">
         <div class="btn pink" id="again">Play again</div>
         <div class="btn" id="menu">Menu</div>
