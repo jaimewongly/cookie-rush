@@ -371,16 +371,16 @@
     if (S.endless) { renderTopEndless(); return; }
     $.clock.innerHTML = `<span>How to play</span>`;
     $.clock.style.color = '';
-    $.scoreP.textContent = `${total()} pts`;
+    $.scoreP.textContent = `${total()} points`;
   }
   function renderTopEndless() {
     const E = S.endless, best = Save.endless();
     $.clock.innerHTML = `${HOUSE_ICONS.svg('endless')}<span>Level ${E.level}</span>`;
     $.clock.style.color = '';
-    $.scoreP.textContent = `${total()} pts`;
+    $.scoreP.textContent = `${total()} points`;
     const hearts = [...Array(ENDLESS.hearts)].map((_, i) => `<span class="e-heart" style="opacity:${i < ENDLESS.hearts - E.misses ? 1 : 0.22}">${HOUSE_ICONS.svg('heart')}</span>`).join('');
     const toNext = boxesFor(E.level) - E.inLevel;
-    $.goal.innerHTML = `<div><span class="hi-stars">${hearts}</span>&nbsp;${toNext} box${toNext === 1 ? '' : 'es'} to level ${E.level + 1}</div><div style="color:#9a7263">${best.score ? `Best: level ${best.level}, ${best.score} pts` : 'Miss 3 boxes and it ends'}</div>`;
+    $.goal.innerHTML = `<div><span class="hi-stars">${hearts}</span>&nbsp;${toNext} box${toNext === 1 ? '' : 'es'} to level ${E.level + 1}</div><div style="color:#9a7263">${best.score ? `Best: level ${best.level}, ${best.score} points` : 'Miss 3 boxes and it ends'}</div>`;
   }
   function renderPatience() {
     if (!$.patience) return;
