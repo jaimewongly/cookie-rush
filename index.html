@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261220end">
+<link rel="stylesheet" href="css/style.css?v=20261220kit">
 </head>
 <body>
 <div id="turn">Turn your phone sideways for a bigger kitchen</div>
@@ -24,11 +24,13 @@
     <div id="screen"></div>
   </div>
 </div>
-<script src="js/house-icons.js?v=1"></script>
+<script src="js/house-kit.js?v=2" data-arcade="corner" data-wake-hint="off"></script>
+<script src="js/house-icons.js?v=2"></script>
 <script src="js/art.js?v=20261220box"></script>
 <script src="js/mascots.js?v=20261220eyes"></script>
 <script src="js/bakers.js?v=20261220eyes"></script>
 <script src="js/audio.js?v=20261220hf"></script>
-<script src="js/game.js?v=20261220end"></script>
+<script src="js/game.js?v=20261220kit"></script>
+<script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

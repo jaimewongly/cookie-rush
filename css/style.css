@@ -137,3 +137,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d6c4; fon
 
 /* a tapped tin or cookie flying to its oven, box or plate */
 .fly { position: absolute; z-index: 24; pointer-events: none; transition: transform .35s cubic-bezier(.3,.7,.4,1), opacity .35s ease-in; }
+
+/* house kit: the back-to-arcade corner button shows on the menu only */
+body:not(:has(#screen .title)) .house-arcade-corner { display: none; }

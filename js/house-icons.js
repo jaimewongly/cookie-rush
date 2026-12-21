@@ -61,6 +61,10 @@
     sponge: () => P("M3.6 7.4h16.8a1.4 1.4 0 0 1 1.4 1.4v7.4a1.4 1.4 0 0 1-1.4 1.4H3.6a1.4 1.4 0 0 1-1.4-1.4V8.8a1.4 1.4 0 0 1 1.4-1.4Z", C.yellow) + P("M2.2 13.6h19.6v2.6a1.4 1.4 0 0 1-1.4 1.4H3.6a1.4 1.4 0 0 1-1.4-1.4Z", C.green) + [[7, 10.2], [12, 10.8], [16.6, 9.8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#e2b33c"/>`).join(""),
     lock: () => T("M8.2 10.6V8a3.8 3.8 0 0 1 7.6 0v2.6", C.grey, 1.8) + P("M5.4 10.4h13.2v9.8H5.4Z", C.yellow) + `<circle cx="12" cy="14.6" r="1.4" fill="${O}"/>` + L("M12 15.6v1.8"),
     fire: () => P("M12 21.4c-4.2 0-6.8-2.8-6.8-6.4 0-3.4 2.4-5 3.4-8.2 1.4 1.4 2 2.6 2 3.8 1.6-2.2 2-4.6 1.4-7.4 4 2.2 6.8 6.2 6.8 11.4 0 4-2.6 6.8-6.8 6.8Z", C.orange) + P("M12 21.2c-1.8 0-3-1.2-3-2.8 0-1.8 1.6-2.6 2.4-4.4 1.8 1.4 3.6 2.8 3.6 4.6 0 1.6-1.2 2.6-3 2.6Z", C.yellow, 1.2),
+    // back to the arcade: a little arcade cabinet
+    arcade: () => P("M6.2 2.8h11.6v18.4H6.2Z", C.pink) + P("M6.2 2.8h11.6v3.4H6.2Z", C.yellow) +
+      P("M8.4 8h7.2v5.4H8.4Z", C.blue) + L("M6.2 15.6h11.6") + L("M10 17.6v-2") +
+      `<circle cx="10" cy="17.8" r="1.3" fill="${C.red}" ${st(1.3)}/><circle cx="14.2" cy="18.2" r="1" fill="${C.yellow}" ${st(1.3)}/>`,
   };
   const NAMES = Object.keys(I);
   function svg(name, o = {}) {
@@ -86,7 +90,7 @@ i[data-hi] .hi { vertical-align: 0; }
 .hi-hint .hi-rays { animation: hi-rays 4.6s ease-in-out infinite; }
 @keyframes hi-wiggle { 0%, 72%, 100% { transform: rotate(0); } 78% { transform: rotate(-9deg); } 84% { transform: rotate(8deg); } 90% { transform: rotate(-4deg); } 95% { transform: rotate(0); } }
 @keyframes hi-rays { 0%, 70%, 100% { opacity: 0.25; } 80%, 92% { opacity: 1; } }
-:active > .hi-hint .hi-bulb, :active > i > .hi-hint .hi-bulb { animation: hi-pop 0.3s ease-out; }
+:active > .hi-hint .hi-bulb, :active > i > .hi-hint .hi-bulb, :active > .ico > .hi-hint .hi-bulb { animation: hi-pop 0.3s ease-out; }
 @keyframes hi-pop { 0% { transform: scale(1); } 40% { transform: scale(0.82); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .hi, .hi * { animation: none !important; } }`;
   function style() { if (document.getElementById("house-icons-css")) return; const s = document.createElement("style"); s.id = "house-icons-css"; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); }

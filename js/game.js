@@ -850,7 +850,8 @@
   requestAnimationFrame(loop);
 
   // ------------------------------------------------------------ screens
-  function showScreen(html) { screen.innerHTML = html; screen.style.display = 'block'; }
+  // overlay buttons are plain divs: mark them so the house kit gives a soft tap to any that make no sound
+  function showScreen(html) { screen.innerHTML = html; screen.style.display = 'block'; screen.querySelectorAll('.btn, .mode').forEach((b) => b.setAttribute('data-tap', '')); }
   function hideScreen() { screen.style.display = 'none'; screen.innerHTML = ''; }
 
   function titleScreen() {
@@ -1027,6 +1028,7 @@
 
   // first sound needs a tap
   window.addEventListener('pointerdown', () => { Sfx.wake(); if (Music.on) Music.start(); }, { once: true });
+  if (window.HOUSE_KIT) HOUSE_KIT.tapSound(() => Sfx.pick());
   titleScreen();
 
   // handy for testing from the console
