@@ -140,3 +140,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d6c4; fon
 
 /* house kit: the back-to-arcade corner button shows on the menu only */
 body:not(:has(#screen .title)) .house-arcade-corner { display: none; }
+/* the guided first order: a bobbing arrow over the next thing to tap, with a few words */
+.coach { position: absolute; width: 0; height: 0; z-index: 30; }
+.coach-arrow { position: absolute; left: -32px; bottom: 0; animation: coachBob .9s ease-in-out infinite; filter: drop-shadow(0 4px 0 rgba(154, 74, 50, .2)); }
+.coach-arrow svg { display: block; }
+.coach-say { position: absolute; left: 0; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: 360px; background: #fffaf3; border: 3px solid #9a4a32; border-radius: 20px; padding: 8px 16px; font-size: 24px; font-weight: 600; line-height: 1.2; color: #9a4a32; text-align: center; box-shadow: 0 4px 0 rgba(154, 74, 50, .15); }
+.coach.below .coach-arrow { bottom: auto; top: 0; }
+.coach.below .coach-arrow svg { transform: rotate(180deg); }
+.coach.below .coach-say { bottom: auto; top: 84px; }
+.coach.nudge .coach-say { animation: shake .35s; }
+@keyframes coachBob { 50% { translate: 0 -10px; } }
+.coach.below .coach-arrow { animation-name: coachBobUp; }
+@keyframes coachBobUp { 50% { translate: 0 10px; } }
+.skip { position: absolute; font-size: 20px; padding: 6px 16px; }
+/* menu: one game, a big play button */
+.e-go { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.e-go .btn.big { padding: 14px 70px; font-size: 34px; }
+.e-go .btn { min-width: 260px; }
+/* "you're hired" rules */
+.rules { display: flex; flex-direction: column; gap: 8px; margin: 8px 30px 0; text-align: left; }
+.rule { display: flex; align-items: center; gap: 16px; font-size: 22px; color: #9a4a32; }
+.rule .pic { width: 120px; display: flex; justify-content: center; flex: none; }
+.rule .hi-stars svg { width: 30px; height: 30px; }
+.new-pill { background: #e0577a; color: #fffaf3; border: 2.5px solid #9a4a32; border-radius: 14px; padding: 2px 14px; font-size: 22px; font-weight: 600; transform: rotate(-6deg); display: inline-block; }
