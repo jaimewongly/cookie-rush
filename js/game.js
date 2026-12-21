@@ -10,11 +10,35 @@
 
   // ------------------------------------------------------------ fit the stage to the window
   let scale = 1;
+  // Fit to what's actually visible (the visual viewport). Phones turned mid-game often report the old
+  // size in the first resize event and never send another (iPhone Safari), which left the kitchen
+  // scaled for the wrong screen with its bottom row (the tins) under Safari's bottom-edge gesture zone.
+  // So: measure on every size event, and check again a few times after it settles.
+  const wrap = document.getElementById('wrap');
   function fit() {
-    scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const vv = window.visualViewport;
+    const w = vv ? vv.width : window.innerWidth, h = vv ? vv.height : window.innerHeight;
+    if (!w || !h) return;
+    scale = Math.min(w / W, h / H);
     stage.style.transform = `scale(${scale})`;
+    // centre the kitchen in the visible area, even if the page got zoomed or nudged while turning
+    wrap.style.left = (vv ? vv.offsetLeft : 0) + 'px'; wrap.style.top = (vv ? vv.offsetTop : 0) + 'px';
+    wrap.style.width = w + 'px'; wrap.style.height = h + 'px';
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
   }
-  window.addEventListener('resize', fit);
+  let refits = [];
+  function refit() {
+    fit();
+    refits.forEach(clearTimeout);
+    refits = [60, 250, 600, 1200].map((ms) => setTimeout(fit, ms));
+    requestAnimationFrame(fit);
+  }
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', refit);
+  window.addEventListener('pageshow', refit);
+  if (window.visualViewport) { visualViewport.addEventListener('resize', refit); visualViewport.addEventListener('scroll', refit); }
+  const so = window.screen && window.screen.orientation;   // (the game's own `screen` is the overlay div)
+  if (so && so.addEventListener) so.addEventListener('change', refit);
   fit();
 
   // ------------------------------------------------------------ art as cached images
@@ -704,10 +728,22 @@
 
   // ------------------------------------------------------------ input: tap, or drag, mouse and touch
   let press = null;
+  // what's under a point: ask the browser, and if that misses, check every target's live position
   function keyAt(x, y) {
     const n = document.elementFromPoint(x, y);
     const k = n && n.closest && n.closest('[data-k]');
-    return k ? k.dataset.k : null;
+    if (k) return k.dataset.k;
+    if (n && n.closest && n.closest('#screen > *')) return null;   // an overlay screen is on top
+    for (const d of stage.querySelectorAll('[data-k]')) {
+      const r = d.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return d.dataset.k;
+    }
+    return null;
+  }
+  // a tap: the element the browser says was touched comes first
+  function keyOf(e) {
+    const t = e.target && e.target.closest && e.target.closest('[data-k]');
+    return t && stage.contains(t) ? t.dataset.k : keyAt(e.clientX, e.clientY);
   }
   function showGhost(html, x, y) {
     ghost.innerHTML = html;
@@ -723,7 +759,7 @@
 
   stage.addEventListener('pointerdown', (e) => {
     if (!S || !S.playing || S.paused || S.over) return;
-    const k = keyAt(e.clientX, e.clientY);
+    const k = keyOf(e);
     Sfx.wake();
     // something already picked up: try to put it here
     if (S.held) {
@@ -784,7 +820,8 @@
     renderSelection();
     tip();
   });
-  window.addEventListener('pointercancel', () => { press = null; hideGhost(); });
+  // a turned phone (or a system gesture) cancels the touch: drop whatever was picked up, so nothing stays stuck
+  window.addEventListener('pointercancel', () => { press = null; hideGhost(); if (S && S.held) { S.held = null; renderSelection(); } });
 
   // ------------------------------------------------------------ the clock
   function loop(now) {
