@@ -68,6 +68,26 @@
     d.goals = STAR_SHARE.map((f) => Math.round((perfect * f) / 50) * 50);
   });
 
+  // ------------------------------------------------------------ endless
+  // Orders never stop and there's no clock. Every few boxes packed the level goes up: faster ovens, less
+  // patience, bigger and fancier boxes. Each box has a patience bar; miss three boxes and the shop closes.
+  const ENDLESS = { perLevel: 4, hearts: 3 };
+  function endlessDay(level) {
+    const k = level - 1;
+    return { name: 'Endless', endless: true, level, time: Infinity, orders: Infinity, goals: [],
+      shapes: SHAPES4, icings: FIN, designs: des(SHAPES4, FIN), ovens: 3,
+      bake: Math.max(2.4, 4 - 0.2 * k), window: Math.max(3.6, 6 - 0.3 * k) };
+  }
+  function endlessOrder(level) {
+    const k = level - 1, r = Math.random();
+    const p3 = Math.max(0, Math.min(ENDLESS.max3, ENDLESS.grow3 * (level - 3))), p2 = Math.min(0.55, 0.3 + ENDLESS.grow2 * k);
+    const need = r < p3 ? 3 : r < p3 + p2 ? 2 : 1;
+    const iced = Math.random() < Math.min(0.65, 0.3 + ENDLESS.growIced * k);
+    const patience = (ENDLESS.p0 + ENDLESS.p1 * need + (iced ? ENDLESS.pIced : 0)) * Math.pow(ENDLESS.shrink, k);
+    return { need, iced, patience };
+  }
+  Object.assign(ENDLESS, { p0: 70, p1: 22, pIced: 12, shrink: 0.95, stagger: 12, grow2: 0.04, grow3: 0.07, max3: 0.35, growIced: 0.04 });
+
   // ------------------------------------------------------------ saved progress
   const Save = {
     key: 'cookierush.save',
@@ -75,6 +95,15 @@
     load() { try { Object.assign(this.data, JSON.parse(localStorage.getItem(this.key) || '{}')); } catch (e) { /* keep defaults */ } },
     write() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) { /* private mode */ } },
     open(i) { return i === 0 || (this.data.stars[i - 1] || 0) > 0; },
+    endless() { return this.data.endless || { level: 0, score: 0, boxes: 0 }; },
+    finishEndless(level, score, boxes) {
+      const b = this.endless();
+      const best = { level: Math.max(b.level, level), score: Math.max(b.score, score), boxes: Math.max(b.boxes, boxes) };
+      const isNew = score > b.score;
+      this.data.endless = best;
+      this.write();
+      return isNew;
+    },
     finish(i, stars, score) {
       this.data.stars[i] = Math.max(this.data.stars[i] || 0, stars);
       this.data.best[i] = Math.max(this.data.best[i] || 0, score);
@@ -101,8 +130,10 @@
   let raf = 0, lastT = 0;
 
   function newState(dayIndex) {
-    const day = DAYS[dayIndex];
+    const isE = dayIndex === 'endless';
+    const day = isE ? endlessDay(1) : DAYS[dayIndex];
     return {
+      endless: isE ? { level: 1, packed: 0, misses: 0 } : null,
       dayIndex, day,
       time: day.time,
       playing: false, paused: false, over: false,
@@ -112,7 +143,7 @@
       ovens: [0, 1, 2].map((i) => ({ on: i < day.ovens, shape: null, t: 0, state: 'empty', warned: false })),
       slots: Array(10).fill(null),
       plate: null, piping: 0,
-      boxes: [null, null, null], ordersLeft: day.orders, plan: planOrders(day),
+      boxes: [null, null, null], ordersLeft: day.orders, plan: isE ? [] : planOrders(day),
       held: null,
       tipKey: '', lastTick: -1, mistakeTipped: false, mistakeShowing: 0,
     };
@@ -204,6 +235,12 @@
 
     // order boxes
     $.boxes = [0, 1, 2].map((i) => el(kitchen, 'box', L.boxes.xs[i], L.boxes.y, '', `box:${i}`));
+    // endless: a patience bar beside each box, green to red as the customer waits
+    $.patience = S.endless ? [0, 1, 2].map((i) => {
+      const p = el(ui, 'patience', L.boxes.xs[i] + L.boxes.w + 6, 56, '<div></div>');
+      p.style.pointerEvents = 'none';
+      return p;
+    }) : null;
 
     // top bar
     $.clock = el(ui, 'pill', 14, 14, '');
@@ -309,6 +346,7 @@
     });
   }
   function renderTop() {
+    if (S.endless) { renderTopEndless(); return; }
     const t = Math.max(0, Math.ceil(S.time));
     const m = Math.floor(t / 60), s = t % 60;
     $.clock.innerHTML = `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="18" r="13" fill="#fffaf3" stroke="#9a4a32" stroke-width="3"/><path d="M17 11 V18 L22 21" fill="none" stroke="#e0577a" stroke-width="3" stroke-linecap="round"/><rect x="13" y="1.5" width="8" height="5" rx="2" fill="#9a4a32"/></svg><span>${m}:${String(s).padStart(2, '0')}</span>`;
@@ -319,6 +357,65 @@
     const next = g.find((v) => total() < v);
     const left = ordersToGo();
     $.goal.innerHTML = `<div><span class="hi-stars">${HOUSE_ICONS.svg('star').repeat(stars)}${HOUSE_ICONS.svg('star-empty').repeat(3 - stars)}</span>&nbsp;${next ? `Next star at ${next}` : 'All three stars!'}</div><div style="color:#9a7263">${left} order${left === 1 ? '' : 's'} to go</div>`;
+  }
+  function renderTopEndless() {
+    const E = S.endless, best = Save.endless();
+    $.clock.innerHTML = `${HOUSE_ICONS.svg('endless')}<span>Level ${E.level}</span>`;
+    $.clock.style.color = '';
+    $.scoreP.textContent = `${total()} pts`;
+    const hearts = [...Array(ENDLESS.hearts)].map((_, i) => `<span class="e-heart" style="opacity:${i < ENDLESS.hearts - E.misses ? 1 : 0.22}">${HOUSE_ICONS.svg('heart')}</span>`).join('');
+    const toNext = ENDLESS.perLevel - (E.packed % ENDLESS.perLevel);
+    $.goal.innerHTML = `<div><span class="hi-stars">${hearts}</span>&nbsp;${toNext} box${toNext === 1 ? '' : 'es'} to level ${E.level + 1}</div><div style="color:#9a7263">${best.score ? `Best: level ${best.level}, ${best.score} pts` : 'Miss 3 boxes and it ends'}</div>`;
+  }
+  function renderPatience() {
+    if (!$.patience) return;
+    S.boxes.forEach((b, i) => {
+      const p = $.patience[i];
+      if (!b || b.leaving) { p.style.visibility = 'hidden'; return; }
+      p.style.visibility = 'visible';
+      const left = Math.max(0, 1 - b.wait / b.patience);
+      const bar = p.firstChild;
+      bar.style.height = (left * 100).toFixed(1) + '%';
+      bar.style.background = left > 0.5 ? '#7fd6b4' : left > 0.25 ? '#ffd98a' : '#f2667c';
+      p.classList.toggle('low', left <= 0.25);
+    });
+  }
+  // endless: the bakery gets busier
+  function levelUp() {
+    const E = S.endless;
+    E.level++;
+    const next = endlessDay(E.level);
+    S.day.bake = next.bake; S.day.window = next.window; S.day.level = E.level;
+    setTimeout(() => {
+      if (!S || S.over) return;
+      toast(`Level ${E.level}! Faster ovens, busier customers`);
+      Sfx.win();
+      renderOvens(true); renderTop();
+    }, 600);
+  }
+  // endless: a customer gave up waiting
+  function missBox(i) {
+    const b = S.boxes[i];
+    b.leaving = true;
+    S.endless.misses++;
+    Sfx.nope();
+    anim($.boxes[i], 'shake');
+    const [x, y] = centerOf($.boxes[i]);
+    floatText(x, y + 30, 'Missed!', '#e0577a');
+    mistakeTip('Boxes with a red bar are nearly out of patience: pack those first.');
+    renderTop(); renderPatience();
+    setTimeout(() => {
+      if (!S || S.over) return;
+      $.boxes[i].classList.add('leave');
+      setTimeout(() => {
+        if (!S || S.over) return;
+        $.boxes[i].classList.remove('leave');
+        S.boxes[i] = null;
+        fillBoxes();
+        renderTop();
+      }, 700);
+    }, 300);
+    if (S.endless.misses >= ENDLESS.hearts) setTimeout(() => S && !S.over && endDay(), 900);
   }
   function renderSelection() {
     document.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel'));
@@ -414,7 +511,7 @@
   }
   function newOrder() {
     const d = S.day;
-    const { need, iced } = S.plan.shift();
+    const { need, iced, patience = 0 } = S.endless ? endlessOrder(S.endless.level) : S.plan.shift();
     const taken = S.boxes.filter(Boolean).map((b) => b.want.shape + (b.want.design || ''));
     for (let tries = 0; tries < 12; tries++) {
       const shape = d.shapes[Math.floor(Math.random() * d.shapes.length)];
@@ -422,7 +519,7 @@
       const design = iced ? options[Math.floor(Math.random() * options.length)] : null;
       const key = shape + (design || '');
       if (taken.includes(key) && tries < 11) continue;
-      return { id: ++boxId, want: { shape, design }, need, have: 0 };
+      return { id: ++boxId, want: { shape, design }, need, have: 0, patience, wait: 0 };
     }
   }
   function fillBoxes() {
@@ -537,6 +634,7 @@
       if (b.have >= b.need) {
         b.leaving = true;
         S.score.box++;
+        if (S.endless && ++S.endless.packed % ENDLESS.perLevel === 0) levelUp();
         setTimeout(() => {
           floatText(x, y - 20, `+${PTS.box} box!`, '#e0577a');
           Sfx.boxDone();
@@ -729,6 +827,15 @@
       if (o.t >= d.bake + d.window) { o.state = 'burnt'; Sfx.trash(); anim($.ovens[i].d, 'shake'); }
     });
     renderOvens();
+    // endless: customers wait, then give up
+    if (S.endless) {
+      S.boxes.forEach((b, i) => {
+        if (!b || b.leaving) return;
+        b.wait += dt;
+        if (b.wait >= b.patience && S.endless.misses < ENDLESS.hearts) missBox(i);
+      });
+      renderPatience();
+    }
     // last 15 seconds: faster music and a ticking clock
     const sec = Math.ceil(S.time);
     if (sec !== S.lastTick) {
@@ -769,12 +876,21 @@
       <div class="deco-cookie" style="left:90px;top:200px;transform:rotate(8deg)">${img('d:sprinkle-teddy', () => Art.design('sprinkle-teddy', 120), 96)}</div>
       <h1>Cookie <span>Rush</span></h1>
       <div class="tagline">Mix, bake, decorate and pack the orders before closing time!</div>
-      <div class="days">${dayCards}</div>
+      ${modePicker(dayCards)}
       <div class="steps">${steps}</div>
       <div class="corner" id="corner"></div>
     </div>`);
     musicButtons(document.getElementById('corner'), 0, 0);
     document.getElementById('corner').querySelectorAll('.el').forEach((n) => { n.style.position = 'static'; });
+    screen.querySelectorAll('.mode').forEach((n) => n.addEventListener('click', () => {
+      if (mode === n.dataset.mode) return;
+      mode = n.dataset.mode;
+      try { localStorage.setItem('cookierush.mode', mode); } catch (e) { /* private mode */ }
+      Sfx.pick();
+      titleScreen();
+    }));
+    const playE = document.getElementById('play-endless');
+    if (playE) playE.addEventListener('click', () => { Sfx.pick(); Music.start(); dayIntro('endless'); });
     screen.querySelectorAll('.day').forEach((n) => n.addEventListener('click', () => {
       const i = +n.dataset.day;
       if (!Save.open(i)) { Sfx.nope(); anim(n, 'shake'); return; }
@@ -784,16 +900,41 @@
     }));
   }
 
+  // the menu: pick a mode (Days or Endless), then that mode's panel. Tapping a mode card only picks it.
+  let mode = (() => { try { return localStorage.getItem('cookierush.mode') === 'endless' ? 'endless' : 'days'; } catch (e) { return 'days'; } })();
+  function modePicker(dayCards) {
+    const starsWon = DAYS.reduce((n, _, i) => n + (Save.data.stars[i] || 0), 0);
+    const best = Save.endless();
+    const card = (id, icon, name, stat) => `<div class="mode ${mode === id ? 'on' : ''}" data-mode="${id}" role="radio" aria-checked="${mode === id}" tabindex="0">
+      <span class="mi">${HOUSE_ICONS.svg(icon)}</span><span><b>${name}</b><small>${stat}</small></span>${mode === id ? `<span class="tick">${HOUSE_ICONS.svg('check')}</span>` : ''}</div>`;
+    const panel = mode === 'endless'
+      ? `<h2>${HOUSE_ICONS.svg('endless')} Endless</h2><div class="endless-panel">
+          <div class="e-stats"><div><b>${best.level || '–'}</b><small>best level</small></div><div><b>${best.score || '–'}</b><small>best score</small></div><div><b>${best.boxes || '–'}</b><small>most boxes</small></div></div>
+          <div class="e-go"><p>Orders never stop. Every ${ENDLESS.perLevel} boxes the ovens get faster and customers get pickier. Pack each box before its bar runs out: miss ${ENDLESS.hearts} and the shop closes.</p>
+          <div class="btn pink" id="play-endless">Play Endless</div></div></div>`
+      : `<h2>The five days · ${starsWon} of ${DAYS.length * 3} stars</h2><div class="days">${dayCards}</div>`;
+    return `<div class="modes" role="radiogroup" aria-label="How do you want to play?">
+        ${card('days', 'levels', 'Days', 'Five days, three stars each')}
+        ${card('endless', 'endless', 'Endless', best.score ? `Best: level ${best.level}` : 'How far can you get?')}
+      </div><div class="tray">${panel}</div>`;
+  }
+
   function dayIntro(i) {
     S = newState(i);
     build();
     fillBoxes();
+    // endless: the first customers arrive a little apart, so the first boxes aren't all on the clock at once
+    if (S.endless) S.boxes.forEach((b, n) => { if (b) b.wait = -ENDLESS.stagger * n; });
     tip();
     const d = S.day;
+    const best = Save.endless();
     showScreen(`<div class="veil"><div class="panel" style="width:640px">
       <h2>${d.name}</h2>
-      <p style="color:#9a4a32">${d.intro}</p>
-      <p>You have ${Math.floor(d.time / 60)}:${String(d.time % 60).padStart(2, '0')} until closing. Stars at ${d.goals.join(', ')} points.</p>
+      ${S.endless
+        ? `<p style="color:#9a4a32">Orders never stop! Each box has a patience bar beside it: pack the box before the bar runs out. Every ${ENDLESS.perLevel} boxes the bakery gets busier. Miss ${ENDLESS.hearts} boxes and the shop closes.</p>
+           <p>${best.score ? `Your best: level ${best.level}, ${best.score} points.` : 'How far can you get?'}</p>`
+        : `<p style="color:#9a4a32">${d.intro}</p>
+           <p>You have ${Math.floor(d.time / 60)}:${String(d.time % 60).padStart(2, '0')} until closing. Stars at ${d.goals.join(', ')} points.</p>`}
       <div class="row"><div class="btn pink" id="go" style="padding:10px 40px">Open the shop!</div></div>
     </div></div>`);
     document.getElementById('go').addEventListener('click', () => {
@@ -813,7 +954,7 @@
       <h2>Paused</h2><p>The ovens are waiting for you.</p>
       <div class="row" style="flex-direction:column;align-items:center">
         <div class="btn pink" id="resume" style="width:260px">Keep baking</div>
-        <div class="btn" id="restart" style="width:260px">Restart day</div>
+        <div class="btn" id="restart" style="width:260px">${S.endless ? 'Start over' : 'Restart day'}</div>
         <div class="btn" id="menu" style="width:260px">Menu</div>
       </div></div></div>`);
     document.getElementById('resume').addEventListener('click', () => { hideScreen(); S.paused = false; });
@@ -824,6 +965,7 @@
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') pause(); });
 
   function endDay(early = false) {
+    if (S.endless) { endEndless(); return; }
     S.over = true; S.time = 0; S.held = null;
     renderTop(); renderSelection(); hideGhost(); press = null;
     Music.setFast(false);
@@ -845,12 +987,41 @@
       <p>${stars === 3 ? 'A perfect day at the bakery!' : stars ? `Lovely work! ${S.day.goals[stars]} points for the next star.` : `So close! You need ${S.day.goals[0]} points for a star.`}</p>
       <div class="row">
         ${next ? `<div class="btn pink" id="next">Next day</div>` : ''}
-        <div class="btn ${next ? '' : 'pink'}" id="again">Play again</div>
+        ${S.dayIndex === DAYS.length - 1 && stars > 0 ? `<div class="btn pink" id="to-endless">Try Endless</div>` : ''}
+        <div class="btn ${next || (S.dayIndex === DAYS.length - 1 && stars > 0) ? '' : 'pink'}" id="again">Play again</div>
         <div class="btn" id="menu">Menu</div>
       </div></div></div>`);
     if (stars) setTimeout(() => Sfx.win(), 1500);
     if (next) document.getElementById('next').addEventListener('click', () => dayIntro(S.dayIndex + 1));
+    const toE = document.getElementById('to-endless');
+    if (toE) toE.addEventListener('click', () => { mode = 'endless'; try { localStorage.setItem('cookierush.mode', mode); } catch (e) { /* private mode */ } dayIntro('endless'); });
     document.getElementById('again').addEventListener('click', () => dayIntro(S.dayIndex));
+    document.getElementById('menu').addEventListener('click', titleScreen);
+  }
+
+  function endEndless() {
+    S.over = true; S.held = null;
+    renderSelection(); hideGhost(); press = null;
+    Music.setFast(false);
+    const sc = S.score, tot = total(), E = S.endless;
+    const before = Save.endless();
+    const isNew = Save.finishEndless(E.level, tot, sc.box);
+    const row = (pic, label, n, pts, delay) => `<div class="score-row" style="animation-delay:${delay}s"><div>${pic}</div><div>${label} × ${n}</div><div class="v">${n * pts >= 0 ? '' : '−'}${Math.abs(n * pts)}</div></div>`;
+    showScreen(`<div class="veil"><div class="panel" style="width:600px">
+      <h2>Out of patience!</h2>
+      <p style="font-size:26px;color:#9a4a32;margin:0 0 8px">You reached <b>level ${E.level}</b></p>
+      ${row(img('r-box', () => Art.orderBox('pinkLace-heart', 3, 3, 190), 58), 'Boxes packed', sc.box, PTS.box, 0.2)}
+      ${row(img('d:pinkLace-scallop', () => Art.design('pinkLace-scallop', 120), 58), 'Decorated cookies', sc.deco, PTS.deco, 0.5)}
+      ${row(img('ck:scallop::', () => Art.cookie('scallop', { size: 120 }), 58), 'Plain cookies', sc.plain, PTS.plain, 0.8)}
+      ${row(img('bin', () => Art.wasteBin(130), 46), 'Wasted', sc.waste, PTS.waste, 1.1)}
+      <div class="score-row total" style="animation-delay:1.4s"><div></div><div>Total</div><div class="v">${tot}</div></div>
+      <p>${isNew ? (before.score ? `A new best! Your old best was ${before.score}.` : 'Your first Endless score!') : `Your best is level ${before.level}, ${before.score} points.`}</p>
+      <div class="row">
+        <div class="btn pink" id="again">Play again</div>
+        <div class="btn" id="menu">Menu</div>
+      </div></div></div>`);
+    if (isNew) setTimeout(() => Sfx.win(), 1500);
+    document.getElementById('again').addEventListener('click', () => dayIntro('endless'));
     document.getElementById('menu').addEventListener('click', titleScreen);
   }
 
@@ -859,5 +1030,5 @@
   titleScreen();
 
   // handy for testing from the console
-  window.__cookie = { get S() { return S; }, DAYS, renderAll: () => renderAll(), endDay: () => S && endDay(), dayIntro };
+  window.__cookie = { get S() { return S; }, DAYS, ENDLESS, renderAll: () => renderAll(), endDay: () => S && endDay(), dayIntro };
 })();

@@ -759,14 +759,17 @@ const Art = (() => {
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 196" width="${size}" height="${f(size * 196 / 190)}"><defs>
       <pattern id="${st}" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#fff4f6"/><rect width="9" height="18" fill="#ffd8e2"/></pattern></defs>
-      <path d="M20 54 H170 V164 Q170 174 160 174 H30 Q20 174 20 164 Z" fill="url(#${st})" ${SW}/>
-      <rect x="38" y="64" width="114" height="88" rx="16" fill="#fffaf2" stroke="${OUT}" stroke-width="2.6"/>
-      <g transform="translate(95 107) scale(.58)">${innerCookie(D.shape, D.dough, D.deco)}</g>
-      <rect x="13" y="34" width="164" height="26" rx="8" fill="#ffc3d2"/>
-      <rect x="13" y="44" width="164" height="7" fill="#f0675c"/><rect x="91" y="34" width="8" height="26" fill="#f0675c"/>
-      <rect x="13" y="34" width="164" height="26" rx="8" fill="none" ${SW}/>
-      <path d="M95 34 C84 20 70 26 76 36 C80 42 90 38 95 34 C100 38 110 42 114 36 C120 26 106 20 95 34Z" fill="#f0675c" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>
-      <circle cx="95" cy="34" r="4.5" fill="#ff9cb0" stroke="${OUT}" stroke-width="2.2"/>
+      <path d="M24 62 H166 V164 Q166 176 154 176 H36 Q24 176 24 164 Z" fill="url(#${st})" ${SW}/>
+      <rect x="40" y="72" width="110" height="80" rx="16" fill="#fffaf2" stroke="${OUT}" stroke-width="2.6"/>
+      <g transform="translate(95 112) scale(.55)">${innerCookie(D.shape, D.dough, D.deco)}</g>
+      <path d="M18 50 Q18 42 26 42 H164 Q172 42 172 50 V62 Q172 68 166 68 H24 Q18 68 18 62 Z" fill="#ffc3d2" ${SW}/>
+      <path d="M22 60 H168" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+      <path d="M88 44 C80 58 74 64 66 70 L74 74 L78 66 C84 60 90 52 92 46Z" fill="#f0675c" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M102 44 C110 58 116 64 124 70 L116 74 L112 66 C106 60 100 52 98 46Z" fill="#f0675c" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M95 42 C86 22 58 18 60 34 C62 46 84 46 95 42Z" fill="#f0675c" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M95 42 C104 22 132 18 130 34 C128 46 106 46 95 42Z" fill="#f0675c" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M70 32 C76 28 84 32 88 38 M120 32 C114 28 106 32 102 38" fill="none" stroke="#c94a42" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="95" cy="40" rx="8" ry="7" fill="#ff8f9f" stroke="${OUT}" stroke-width="2.4"/>
       ${pips}
     </svg>`;
   }
