@@ -25,8 +25,9 @@
   const eyes = (o = {}) => {
     const y = o.ey || 113, dx = o.edx || 22;
     if (o.happy) return `<path d="M${100 - dx - 8},${y + 1} Q${100 - dx},${y - 9} ${100 - dx + 8},${y + 1} M${100 + dx - 8},${y + 1} Q${100 + dx},${y - 9} ${100 + dx + 8},${y + 1}" fill="none" stroke="${O}" stroke-width="5" stroke-linecap="round"/>`;
-    return `<ellipse cx="${100 - dx}" cy="${y}" rx="5.4" ry="6.2" fill="${O}"/><ellipse cx="${100 + dx}" cy="${y}" rx="5.4" ry="6.2" fill="${O}"/>` +
-      `<circle cx="${100 - dx + 2}" cy="${y - 2.5}" r="1.7" fill="#fff"/><circle cx="${100 + dx + 2}" cy="${y - 2.5}" r="1.7" fill="#fff"/>`;
+    // house tall-oval eyes (Jaime's pick, 2026-12-20)
+    return `<ellipse cx="${100 - dx}" cy="${y - 1}" rx="5.33" ry="10.4" fill="${O}"/><ellipse cx="${100 + dx}" cy="${y - 1}" rx="5.33" ry="10.4" fill="${O}"/>` +
+      `<circle cx="${100 - dx + 1.82}" cy="${y - 5.68}" r="1.71" fill="#fff"/><circle cx="${100 + dx + 1.82}" cy="${y - 5.68}" r="1.71" fill="#fff"/>`;
   };
   const cheeks = (y = 132, dx = 40) => `<ellipse cx="${100 - dx}" cy="${y}" rx="11" ry="6.5" fill="${CH}"/><ellipse cx="${100 + dx}" cy="${y}" rx="11" ry="6.5" fill="${CH}"/>`;
   let MOOD = "idle";

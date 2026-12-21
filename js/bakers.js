@@ -16,7 +16,7 @@ const Bakers = (() => {
     `<ellipse cx="${-ex - 14}" cy="${by}" rx="9.5" ry="5.8" fill="#ffadc0"/><ellipse cx="${ex + 14}" cy="${by}" rx="9.5" ry="5.8" fill="#ffadc0"/>` +
     (opts.happy
       ? `<path d="M${-ex - 6} ${ey + 2} q6 -8 12 0 M${ex - 6} ${ey + 2} q6 -8 12 0" fill="none" ${st(4)}/>`
-      : `<circle cx="${-ex}" cy="${ey}" r="5.6" fill="${O}"/><circle cx="${ex}" cy="${ey}" r="5.6" fill="${O}"/>`) +
+      : `<ellipse cx="${-ex}" cy="${f(ey - 0.9)}" rx="4.81" ry="9.39" fill="${O}"/><ellipse cx="${ex}" cy="${f(ey - 0.9)}" rx="4.81" ry="9.39" fill="${O}"/>`) + // house tall-oval eyes, s = 5.6/6.2
     `<path d="M-7 ${mouthY} q3.5 4.5 7 0 q3.5 4.5 7 0" fill="none" ${st(3.2)}/>`;
   const chefHat = (y, w = 36) => `
     <path d="M${-w} ${y} C${-w - 20} ${y - 4} ${-w - 18} ${y - 34} ${-w + 6} ${y - 30} C${-w + 10} ${y - 52} ${-2} ${y - 56} ${6} ${y - 40} C${20} ${y - 56} ${w + 12} ${y - 44} ${w + 4} ${y - 24} C${w + 18} ${y - 16} ${w + 10} ${y} ${w} ${y} Z" fill="#fffdf8" ${st()}/>
