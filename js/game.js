@@ -31,20 +31,42 @@
   const DECOR = Object.fromEntries(SHAPES4.map((s) => [s, Object.fromEntries(FIN.map((f) => [f, `${f}-${s}`]))]));
   const SHAPE_NAME = { scallop: 'wavy round', heart: 'heart', teddy: 'teddy', flower: 'daisy' };
   const des = (shapes, fins) => shapes.flatMap((s) => fins.map((f) => `${f}-${s}`));
+  // Every day has all three ovens. New cookies and icings join the menu day by day, and later days
+  // bring more orders and faster ovens. Each day's orders are planned up front (how many cookies each
+  // box wants, and whether they're iced), so the star goals are the same every time you play it.
+  // Balanced with a model player (2026-12-20): one useful tap every ~2.5 s packs every order in time
+  // for 3 stars; ~3 s gets 2 stars; even ~4.5 s still gets 1 star.
   const DAYS = [
-    { name: 'Day 1', blurb: 'Wavy rounds and hearts', intro: 'Opening day! Bake plain wavy rounds and hearts and pack them into the boxes.',
-      time: 100, orders: 6, shapes: ['scallop', 'heart'], designs: [], ovens: 2, bake: 5, window: 6.5, drain: 0.7, deco: 0, maxNeed: 2, goals: [700, 1200, 1700] },
-    { name: 'Day 2', blurb: 'Teddies and icing', intro: 'New: teddy cookies and the icing plate! Tap a plain cookie to put it on the plate, then tap the pink lace or sprinkle party icing.',
-      time: 130, orders: 8, shapes: ['scallop', 'heart', 'teddy'], designs: des(['scallop', 'heart', 'teddy'], ['pinkLace', 'sprinkle']), ovens: 2, bake: 5, window: 4.5, drain: 0.85, deco: 0.45, maxNeed: 2, goals: [1100, 1800, 2500] },
-    { name: 'Day 3', blurb: 'Daisies and chocolate dip', intro: 'New: daisy cookies and chocolate dip. Boxes can want three now.',
-      time: 140, orders: 9, shapes: SHAPES4, designs: des(SHAPES4, ['pinkLace', 'sprinkle', 'chocDip']), ovens: 2, bake: 4.5, window: 4, drain: 1, deco: 0.55, maxNeed: 3, goals: [1400, 2300, 3200] },
-    { name: 'Day 4', blurb: 'Chocolate stripe', intro: 'New: chocolate stripe icing and a third oven. It is getting busy!',
-      time: 150, orders: 10, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4.5, window: 3.5, drain: 1.1, deco: 0.6, maxNeed: 3, goals: [1600, 2600, 3600] },
-    { name: 'Day 5', blurb: 'The big rush', intro: 'Every cookie is on the menu, and the ovens are faster. Good luck!',
-      time: 160, orders: 12, shapes: SHAPES4, designs: des(SHAPES4, FIN), ovens: 3, bake: 4, window: 3, drain: 1.2, deco: 0.65, maxNeed: 3, goals: [1900, 3100, 4400] },
+    { name: 'Day 1', blurb: 'Wavy rounds and hearts', intro: 'Opening day! Bake wavy rounds and hearts and pack them into the boxes. Some boxes want pink lace icing: tap a plain cookie to put it on the plate, then tap the icing.',
+      time: 115, shapes: ['scallop', 'heart'], icings: ['pinkLace'], bake: 5, window: 7,
+      needs: [1, 1, 1, 1, 2, 2], iced: [0, 1, 0, 0, 1, 0] },
+    { name: 'Day 2', blurb: 'Teddies and sprinkles', intro: 'New: teddy cookies and sprinkle party icing!',
+      newShapes: ['teddy'], newIcings: ['sprinkle'],
+      time: 155, shapes: ['scallop', 'heart', 'teddy'], icings: ['pinkLace', 'sprinkle'], bake: 4.5, window: 6.5,
+      needs: [1, 1, 1, 2, 2, 2, 2], iced: [0, 1, 0, 1, 1, 0, 0] },
+    { name: 'Day 3', blurb: 'Daisies and chocolate dip', intro: 'New: daisy cookies and chocolate dip! The ovens are a little faster, and a box might want three.',
+      newShapes: ['flower'], newIcings: ['chocDip'],
+      time: 190, shapes: SHAPES4, icings: ['pinkLace', 'sprinkle', 'chocDip'], bake: 4, window: 6,
+      needs: [1, 1, 1, 2, 2, 2, 2, 3], iced: [0, 1, 1, 0, 1, 0, 1, 0] },
+    { name: 'Day 4', blurb: 'Chocolate stripe', intro: 'New: chocolate stripe icing! More orders and faster ovens. It is getting busy!',
+      newIcings: ['chocStripe'],
+      time: 225, shapes: SHAPES4, icings: FIN, bake: 3.5, window: 5.5,
+      needs: [1, 1, 1, 2, 2, 2, 2, 2, 3], iced: [0, 1, 1, 0, 1, 0, 1, 1, 0] },
+    { name: 'Day 5', blurb: 'The big rush', intro: 'Every cookie is on the menu, the ovens are at their fastest, and the orders keep coming. Good luck!',
+      time: 270, shapes: SHAPES4, icings: FIN, bake: 3, window: 5,
+      needs: [1, 1, 1, 2, 2, 2, 2, 2, 3, 3], iced: [1, 0, 1, 0, 1, 1, 0, 1, 0, 1] },
   ];
   const SCOOPS = 3;
   const PTS = { box: 200, deco: 100, plain: 50, waste: -40, time: 5 }; // time: per second left when every order is done early
+  // stars: about a third of a perfect day, two thirds, then nearly every order packed (a burnt batch or two is fine)
+  const STAR_SHARE = [0.35, 0.65, 0.85];
+  DAYS.forEach((d) => {
+    d.ovens = 3;
+    d.orders = d.needs.length;
+    d.designs = des(d.shapes, d.icings);
+    const perfect = d.needs.reduce((s, n, i) => s + PTS.box + n * (d.iced[i] ? PTS.deco : PTS.plain), 0);
+    d.goals = STAR_SHARE.map((f) => Math.round((perfect * f) / 50) * 50);
+  });
 
   // ------------------------------------------------------------ saved progress
   const Save = {
@@ -90,7 +112,7 @@
       ovens: [0, 1, 2].map((i) => ({ on: i < day.ovens, shape: null, t: 0, state: 'empty', warned: false })),
       slots: Array(10).fill(null),
       plate: null, piping: 0,
-      boxes: [null, null, null], ordersLeft: day.orders,
+      boxes: [null, null, null], ordersLeft: day.orders, plan: planOrders(day),
       held: null,
       tipKey: '', lastTick: -1, mistakeTipped: false, mistakeShowing: 0,
     };
@@ -125,7 +147,7 @@
       bar.style.width = '84px';
       bar.innerHTML = `<div class="zones"></div><div class="needle"></div>`;
       const smoke = el(d, 'smoke', 66, 66);
-      if (!o.on) el(d, 'lock', 0, 0, `Opens on Day 4`).style.cssText += 'left:6px;top:6px;right:6px;bottom:6px;';
+      if (!o.on) el(d, 'lock', 0, 0, `Opens later`).style.cssText += 'left:6px;top:6px;right:6px;bottom:6px;';
       return { d, win, bar, smoke, zones: bar.firstChild, needle: bar.lastChild };
     });
 
@@ -161,7 +183,16 @@
       const col = i % 4, row = Math.floor(i / 4);
       $.bags[c] = el(kitchen, 'bag', L.bags.x + col * L.bags.step, L.bags.y + row * L.bags.rowGap, img(`bag:${c}`, () => Art.pipingBag(c, 90), L.bags.w), `bag:${c}`);
     });
-    if (!icings.length) el(kitchen, 'lock', L.plate.x - 4, L.plate.y + 8, 'Icing opens on Day 2').style.cssText += 'width:220px;height:160px;position:absolute;';
+    if (!icings.length) el(kitchen, 'lock', L.plate.x - 4, L.plate.y + 8, 'No icing today').style.cssText += 'width:220px;height:160px;position:absolute;';
+
+    // a little "New!" flag on today's new tins and icings, until they're used (or after a while)
+    $.newTags = {};
+    const flag = (key, node, w) => {
+      const t = el(ui, 'new-tag', parseFloat(node.style.left) + w / 2, parseFloat(node.style.top) - 24, 'New!');
+      $.newTags[key] = t;
+    };
+    (day.newShapes || []).forEach((s) => flag(`tin:${s}`, $.tins[s], L.tins.w));
+    (day.newIcings || []).forEach((c) => $.bags[c] && flag(`bag:${c}`, $.bags[c], L.bags.w));
 
     // waste bin
     $.bin = el(kitchen, 'bin', L.bin.x, L.bin.y, img('bin', () => Art.wasteBin(130), L.bin.w), 'bin');
@@ -375,17 +406,22 @@
 
   // ------------------------------------------------------------ orders
   let boxId = 0;
+  // the day's boxes in order: the plan's sizes and icing shuffled, then small boxes first so the day warms up
+  function planOrders(d) {
+    const plan = d.needs.map((need, i) => ({ need, iced: !!d.iced[i] }));
+    for (let i = plan.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [plan[i], plan[j]] = [plan[j], plan[i]]; }
+    return plan.sort((a, b) => a.need - b.need);
+  }
   function newOrder() {
     const d = S.day;
+    const { need, iced } = S.plan.shift();
     const taken = S.boxes.filter(Boolean).map((b) => b.want.shape + (b.want.design || ''));
     for (let tries = 0; tries < 12; tries++) {
       const shape = d.shapes[Math.floor(Math.random() * d.shapes.length)];
       const options = Object.values(DECOR[shape]).filter((k) => d.designs.includes(k));
-      const design = options.length && Math.random() < d.deco ? options[Math.floor(Math.random() * options.length)] : null;
+      const design = iced ? options[Math.floor(Math.random() * options.length)] : null;
       const key = shape + (design || '');
       if (taken.includes(key) && tries < 11) continue;
-      const elapsed = d.time - S.time;
-      const need = 1 + Math.floor(Math.random() * Math.min(d.maxNeed, 1 + Math.floor(elapsed / 25)));
       return { id: ++boxId, want: { shape, design }, need, have: 0 };
     }
   }
@@ -602,6 +638,7 @@
       if (k && (k.startsWith('box') || k.startsWith('oven'))) { Sfx.nope(); anim(document.querySelector(`[data-k="${k}"]`), 'shake'); return; }
     }
     if (!k) return;
+    unflag(k);
     const [t, a] = k.split(':');
     if (t === 'bowl') mix();
     else if (t === 'tin') {
@@ -613,6 +650,13 @@
     else if (t === 'bag') decorate(a);
     tip();
   });
+  function unflag(k) {
+    const t = $.newTags && $.newTags[k];
+    if (!t) return;
+    t.classList.add('bye');
+    setTimeout(() => t.remove(), 400);
+    delete $.newTags[k];
+  }
   function pick(h, e, html) {
     S.held = h;
     Sfx.pick();
@@ -692,6 +736,7 @@
       if (sec <= 15 && sec > 0) { Sfx.tick(); Music.setFast(true); }
       renderTop();
     }
+    if (d.time - S.time > 30) Object.keys($.newTags).forEach(unflag);
     tip();
     if (S.time <= 0) endDay();
   }
