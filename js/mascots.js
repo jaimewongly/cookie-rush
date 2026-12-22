@@ -129,7 +129,7 @@
     const FUR = "#e8ad74", IN = "#fbe3c4";
     const ear = (cx) => `M${cx - 22},74 C${cx - 22},60 ${cx - 12},50 ${cx},50 C${cx + 12},50 ${cx + 22},60 ${cx + 22},74 C${cx + 22},88 ${cx + 12},96 ${cx},96 C${cx - 12},96 ${cx - 22},88 ${cx - 22},74 Z`;
     return {
-      fur: FUR, ears: [ear(42), ear(158)], belly: IN,
+      fur: FUR, ears: [ear(42), ear(158)],   // no belly: the apron covers his tummy (a belly peeked out under its hem)
       earIn: `<circle cx="42" cy="74" r="11" fill="${IN}"/><circle cx="158" cy="74" r="11" fill="${IN}"/>`,
       body: apron("#fffaf3", `<rect x="86" y="186" width="28" height="17" rx="5" fill="none" stroke="${O}" stroke-width="3.4"/>`, `<path d="M60,210 Q100,222 140,210" stroke="#7fd1a7" stroke-width="9" fill="none"/>`),
       neck: straps("#fffaf3"), fullChin: true,
