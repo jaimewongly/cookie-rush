@@ -863,7 +863,10 @@
     tip();
   });
   // a turned phone (or a system gesture) cancels the touch: drop whatever was picked up, so nothing stays stuck
-  window.addEventListener('pointercancel', () => { press = null; hideGhost(); if (S && S.held) { S.held = null; renderSelection(); } });
+  const letGo = () => { press = null; hideGhost(); if (S && S.held) { S.held = null; renderSelection(); } };
+  window.addEventListener('pointercancel', letGo);
+  // the same when the game loses the screen mid-drag (a call, the app switcher) and the finger lift never arrives
+  window.addEventListener('blur', () => { if (press && press.drag) letGo(); });
 
   // ------------------------------------------------------------ the clock
   function loop(now) {

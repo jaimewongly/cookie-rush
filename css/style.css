@@ -42,6 +42,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d6c4; fon
 .btn.mint { background: #98e0c0; }
 .btn.off { opacity: .45; }
 .icon-btn { width: 56px; height: 56px; padding: 0; border-radius: 50%; } /* house buttons: round */
+/* a bigger place to tap round every button, same look (the kitchen is drawn small on a phone, so its buttons are too) */
+.btn:not(.el) { position: relative; }
+.corner .btn { position: relative !important; left: 0 !important; top: 0 !important; }   /* (the title's corner buttons are set static in js) */
+.btn::after { content: ""; position: absolute; inset: -7px; }
+.icon-btn::after { inset: -16px -7px; }
 .hi-stars { display: inline-flex; gap: 2px; vertical-align: -0.2em; }
 .stars span .hi, .day .st .hi { width: 1em; height: 1em; }
 
@@ -132,8 +137,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d6c4; fon
 /* small phones held upright: ask for landscape */
 #turn { display: none; }
 @media (orientation: portrait) and (max-width: 760px) {
-  #turn { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 14px 18px; background: #9a4a32; color: #fffaf3; font: 500 17px "Fredoka", sans-serif; align-items: center; justify-content: center; gap: 10px; }
-  #wake-hint { bottom: 78px !important; } /* the sound hint sits above the turn-your-phone bar, not on it */
+  #turn { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); background: #9a4a32; color: #fffaf3; font: 500 17px "Fredoka", sans-serif; align-items: center; justify-content: center; gap: 10px; }
+  #wake-hint { bottom: calc(78px + env(safe-area-inset-bottom)) !important; } /* the sound hint sits above the turn-your-phone bar, not on it */
 }
 
 /* a tapped tin or cookie flying to its oven, box or plate */
